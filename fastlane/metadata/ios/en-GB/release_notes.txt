@@ -1,1 +1,1 @@
-We’ve updated the Kinship Pro purchase setup. You can continue importing and reviewing your Instagram export on your device.
+The Accounts list now scrolls continuously, with no page buttons. Clearer labels show who follows whom based on your saved exports. Filter and sort accounts, mark accounts to ignore or keep following, add private notes, and mark accounts as deactivated or deleted. These labels are yours and aren’t verified by Instagram.

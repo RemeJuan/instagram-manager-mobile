@@ -1,1 +1,1 @@
-Nous avons mis à jour la configuration des achats Kinship Pro. Vous pouvez toujours importer et consulter votre export Instagram sur votre appareil.
+La liste des comptes défile désormais en continu, sans boutons de pagination. Des libellés plus clairs indiquent qui suit qui, d’après vos exports enregistrés. Filtrez et triez les comptes, indiquez ceux que vous souhaitez ignorer ou continuer à suivre, ajoutez des notes privées et marquez les comptes comme désactivés ou supprimés. Ces libellés sont les vôtres et ne sont pas vérifiés par Instagram.

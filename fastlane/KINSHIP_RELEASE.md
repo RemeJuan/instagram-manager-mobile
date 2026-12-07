@@ -4,6 +4,12 @@
 
 ## iOS metadata
 
+For iOS 1.1, Flutter package version is `1.1.0+3`. The App Store Connect change is limited to “What’s New” for `com.kinship.instagram.manager` across `en-GB`, `de-DE`, `es-ES`, `fr-FR`, `it`, `ja`, and `pt-BR`.
+
+For a later signed archive, pass `--build-name=1.1` to `fvm flutter build ipa` so the bundle version string matches the editable App Store Connect version exactly. Verify the archived version and ensure the build number is unused before uploading.
+
+The notes-only lane requires fresh operator approval and an explicit `confirm_version:1.1`. It refuses other app identifiers, versions, states, and locale inventories. Use `CI=1 bundle exec fastlane ios release_notes_preflight` (GET-only), then `CI=1 bundle exec fastlane ios release_notes_push confirm_version:1.1` only if authorised, and independently verify with `CI=1 bundle exec fastlane ios release_notes_preflight require_match:true`. The broad metadata and screenshot write lanes remain closed. Notes verification does not establish build or release readiness.
+
 On Nov 9 2026, the user authorized the iOS 1.0.1 What's New update for `com.kinship.instagram.manager`. A GET-only preflight confirmed an editable version and exactly seven locales (`en-GB`, `de-DE`, `es-ES`, `fr-FR`, `it`, `ja`, `pt-BR`). The notes-only `ios release_notes_push` updated only `whats_new`; each write was verified by GET. An independent GET-only `ios release_notes_preflight` then matched all seven local `release_notes.txt` files. No binary, screenshots, other metadata, or review submission was changed. This authorization is consumed; the write lane is closed again. The GET-only preflight remains available. Purchase behavior and release readiness remain unverified.
 
 Fastlane 2.241.0's `deliver` partially wrote seven iOS locales, then crashed in its unconditional `review_attachment_file` handling. The iOS `metadata_push` lane is disabled because retrying could delete review attachments; do not retry it. No credentials, private review information, or remote write operations belong in this status record.
