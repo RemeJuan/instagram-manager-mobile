@@ -894,6 +894,7 @@ platform :ios do
 
   desc "Push only iOS What's New text via App Store Connect API"
   lane :release_notes_push do |options|
+    kinship_release_gate! # iOS 1.1 notes verified; one-time authorization consumed.
     unless options[:confirm_version].to_s == IOS_RELEASE_NOTES_VERSION
       UI.user_error!("Notes-only write requires explicit confirm_version:#{IOS_RELEASE_NOTES_VERSION} authorization")
     end
