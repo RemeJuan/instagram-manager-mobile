@@ -139,11 +139,11 @@ void main() {
         name.startsWith('category-') ||
         name.startsWith('profile-') ||
         name.startsWith('details-') ||
+        name.startsWith('preferences-') ||
         name == 'results-count' ||
         name == 'sample-upgrade' ||
         name == 'sample-open-pro' ||
-        name == 'next-page' ||
-        name == 'previous-page' ||
+        name == 'account-filters' ||
         name == 'search-field';
     final destination = inAccounts
         ? const Key('nav-accounts')
@@ -153,15 +153,15 @@ void main() {
       await tester.pumpAndSettle();
     }
     for (var i = 0; i < 15 && find.byKey(key).evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, 320));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 320));
       await tester.pumpAndSettle();
     }
     for (var i = 0; i < 15 && find.byKey(key).evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -320));
       await tester.pumpAndSettle();
     }
     for (var i = 0; i < 15 && find.byKey(key).evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, 320));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 320));
       await tester.pumpAndSettle();
     }
     await tester.ensureVisible(find.byKey(key));
@@ -441,7 +441,8 @@ void main() {
         findsOneWidget,
       );
       expect(opened, isEmpty);
-      Navigator.of(tester.element(find.text('Open profile'))).pop();
+      Navigator.of(tester.element(find.byKey(const Key('preference-note'))))
+          .pop();
       await tester.pumpAndSettle();
       await tester.tap(find.text('@sample_one'));
       await tester.pump();
@@ -453,7 +454,8 @@ void main() {
       await tapWithIo(tester, const Key('category-mutual'));
       await show(tester, const Key('results-count'));
       expect(find.textContaining('Showing 1–1 of 1'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'nobody');
+      await show(tester, const Key('search-field'));
+      await tester.enterText(find.byKey(const Key('search-field')), 'nobody');
       await tester.runAsync(() async {
         await tester.testTextInput.receiveAction(TextInputAction.search);
         await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -463,7 +465,7 @@ void main() {
     },
   );
 
-  testWidgets('replaces pages, bounds rows, and resets offset on search', (
+  testWidgets('scrolling appends lazy batches and submitted search resets', (
     tester,
   ) async {
     final bulk = ParsedImport(
@@ -472,7 +474,9 @@ void main() {
           observations: [
             for (var i = 0; i < 67; i++)
               RelationshipObservation(
-                identity: UsernameIdentity.tryParse('sample_$i')!,
+                identity: UsernameIdentity.tryParse(
+                  'sample_${i.toString().padLeft(2, '0')}',
+                )!,
                 sourceTimestamp: null,
               ),
           ],
@@ -494,46 +498,34 @@ void main() {
     await tester.pumpAndSettle();
     await show(tester, const Key('results-count'));
     expect(find.text('Showing 1–30 of 67'), findsOneWidget);
-    await show(tester, const Key('previous-page'));
-    expect(
-      tester
-          .widget<OutlinedButton>(find.byKey(const Key('previous-page')))
-          .onPressed,
-      isNull,
-    );
-    await tapWithIo(tester, const Key('next-page'));
-    await show(tester, const Key('results-count'));
-    expect(find.text('Showing 31–60 of 67'), findsOneWidget);
-    expect(
-      tester.widgetList<ListTile>(find.byType(ListTile)).length,
-      lessThanOrEqualTo(30),
-    );
-    await tapWithIo(tester, const Key('next-page'));
-    await show(tester, const Key('results-count'));
-    expect(find.text('Showing 61–67 of 67'), findsOneWidget);
-    await show(tester, const Key('next-page'));
-    expect(
-      tester
-          .widget<OutlinedButton>(find.byKey(const Key('next-page')))
-          .onPressed,
-      isNull,
-    );
-    await tapWithIo(tester, const Key('previous-page'));
-    await show(tester, const Key('results-count'));
-    expect(find.text('Showing 31–60 of 67'), findsOneWidget);
-    await tapWithIo(tester, const Key('category-unknown'));
-    await show(tester, const Key('results-count'));
-    expect(find.text('Showing 1–30 of 67'), findsOneWidget);
-    await tapWithIo(tester, const Key('next-page'));
     await show(tester, const Key('search-field'));
-    await tester.enterText(find.byKey(const Key('search-field')), 'sample_3');
-    await tester.runAsync(() async {
-      await tester.testTextInput.receiveAction(TextInputAction.search);
-      await Future<void>.delayed(const Duration(milliseconds: 120));
-    });
+    final searchField = find.byKey(const Key('search-field'));
+    await tester.enterText(searchField, 'sample_3');
     await tester.pumpAndSettle();
+    final list = find.byType(CustomScrollView);
+    final controller = tester.widget<CustomScrollView>(list).controller!;
+    for (final name in ['sample_29', 'sample_35', 'sample_65']) {
+      final target = find.byKey(Key('profile-$name')).hitTestable();
+      for (var i = 0; i < 30 && target.evaluate().isEmpty; i++) {
+        await tester.drag(list, const Offset(0, -280));
+        await tester.pumpAndSettle();
+      }
+      expect(target, findsOneWidget);
+      expect(controller.offset, greaterThan(0));
+    }
+    expect(tester.widgetList<Card>(find.byType(Card)).length, lessThan(30));
+    controller.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.text('Showing 1–67 of 67'), findsOneWidget);
+    expect(tester.widget<TextField>(searchField).controller!.text, 'sample_3');
+    await tester.tap(searchField);
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(controller.offset, 0);
     await show(tester, const Key('results-count'));
-    expect(find.text('Showing 1–11 of 11'), findsOneWidget);
+    expect(find.text('Showing 1–10 of 10'), findsOneWidget);
+    expect(find.byKey(const Key('profile-sample_00')), findsNothing);
   });
 
   testWidgets(
@@ -577,10 +569,30 @@ void main() {
       );
       expect(find.byKey(const Key('search-field')), findsNothing);
       expect(find.byKey(const Key('category-all')), findsNothing);
-      expect(find.byKey(const Key('next-page')), findsNothing);
       expect(find.byKey(const Key('details-sample_00')), findsNothing);
+      await show(tester, const Key('preferences-sample_00'));
+      await tester.tap(find.byKey(const Key('preferences-sample_00')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('preference-note')), findsOneWidget);
+      expect(
+        find.text('Snapshot evidence is not a follow or unfollow time.'),
+        findsNothing,
+      );
+      Navigator.of(tester.element(find.byKey(const Key('preference-note'))))
+          .pop();
+      await tester.pumpAndSettle();
+      await show(tester, const Key('profile-sample_09'));
+      final list = find.byType(CustomScrollView);
+      final scroll = tester.widget<CustomScrollView>(list).controller!;
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('info-footer')), findsOneWidget);
+      expect(find.byKey(const Key('profile-sample_10')), findsNothing);
       await show(tester, const Key('sample-upgrade'));
-      expect(find.textContaining('Pro status could not be verified'), findsOneWidget);
+      expect(
+        find.textContaining('Pro status could not be verified'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('sample-open-pro')), findsOneWidget);
       gateway.update(EntitlementState.inactive);
       await tester.pumpAndSettle();
@@ -603,7 +615,10 @@ void main() {
       gateway.update(EntitlementState.unknown);
       await tester.pumpAndSettle();
       await show(tester, const Key('sample-upgrade'));
-      expect(find.textContaining('Pro status could not be verified'), findsOneWidget);
+      expect(
+        find.textContaining('Pro status could not be verified'),
+        findsOneWidget,
+      );
       await show(tester, const Key('category-unknown'));
       await tapWithIo(tester, const Key('category-unknown'));
       await show(tester, const Key('results-count'));
@@ -615,26 +630,153 @@ void main() {
     },
   );
 
-  testWidgets('sample upgrade opens Pro; missing gateway shows limitation without CTA', (
+  testWidgets(
+    'personal preferences update account filters without changing Home',
+    (tester) async {
+      final saved = fixture();
+      final imported = await ImportRepository(db).commitImport(saved, {
+        RelationshipSide.following: Coverage.partial,
+        RelationshipSide.followers: Coverage.partial,
+      });
+      expect(imported.status, CommitStatus.committed);
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+      await show(tester, const Key('details-sample_one'));
+      await tester.tap(find.byKey(const Key('details-sample_one')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('First seen in import ${imported.importId}'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Last seen in import ${imported.importId}'),
+        findsOneWidget,
+      );
+      Future<void> tapSheetKey(String key) async {
+        final target = find.byKey(Key(key));
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> choose(String key, String label) async {
+        await tapSheetKey(key);
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      await tapSheetKey('preference-ignored');
+      await tapSheetKey('preference-keep-following');
+      await choose('preference-status', 'Marked deleted');
+      final note = find.byKey(const Key('preference-note'));
+      await tester.ensureVisible(note);
+      await tester.enterText(note, 'Remember this account');
+      await tapSheetKey('save-account-preferences');
+      expect(find.byKey(const Key('profile-sample_one')), findsNothing);
+      expect(find.text('No saved results in this view yet.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('nav-home')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.label == 'Accounts: 1',
+        ),
+        findsOneWidget,
+      );
+
+      await show(tester, const Key('account-filters'));
+      await tapSheetKey('account-filters');
+      await choose('account-filter-status', 'Marked deleted');
+      await tapSheetKey('account-filter-ignored');
+      await tapSheetKey('account-filter-keep-following');
+      final includeDeleted = tester.widget<SwitchListTile>(
+        find.byKey(const Key('account-filter-deleted')),
+      );
+      expect(includeDeleted.value, isTrue);
+      expect(includeDeleted.onChanged, isNull);
+      await tapSheetKey('apply-account-filters');
+      await show(tester, const Key('details-sample_one'));
+      await tester.tap(find.byKey(const Key('details-sample_one')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(note).controller!.text,
+        'Remember this account',
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(find.byKey(const Key('preference-ignored')))
+            .value,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('preference-keep-following')),
+            )
+            .value,
+        isTrue,
+      );
+      await choose('preference-status', 'No label');
+      await tapSheetKey('save-account-preferences');
+      expect(find.byKey(const Key('profile-sample_one')), findsNothing);
+    },
+  );
+
+  testWidgets('losing Pro closes evidence even with the status menu open', (
     tester,
   ) async {
-    gateway.snapshot = const PurchaseSnapshot(EntitlementState.inactive);
+    await ImportRepository(db).commitImport(fixture(), {
+      RelationshipSide.following: Coverage.partial,
+      RelationshipSide.followers: Coverage.partial,
+    });
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
-    await show(tester, const Key('sample-open-pro'));
-    await tester.tap(find.byKey(const Key('sample-open-pro')));
+    await show(tester, const Key('details-sample_one'));
+    await tester.tap(find.byKey(const Key('details-sample_one')));
     await tester.pumpAndSettle();
-    expect(find.text('Kinship Pro'), findsWidgets);
-    expect(find.byKey(const Key('pro-status')), findsOneWidget);
+    final field = find.byKey(const Key('preference-status'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(find.text('Marked deleted').hitTestable(), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(buildScreen(withoutPurchaseGateway: true));
+    gateway.update(EntitlementState.inactive);
     await tester.pumpAndSettle();
-    await show(tester, const Key('sample-upgrade'));
-    expect(find.textContaining('Pro status could not be verified'), findsOneWidget);
-    expect(find.byKey(const Key('sample-open-pro')), findsNothing);
-    expect(find.byKey(const Key('open-pro')), findsNothing);
+    expect(find.text('Marked deleted'), findsNothing);
+    expect(field, findsNothing);
+    expect(
+      find.text('Snapshot evidence is not a follow or unfollow time.'),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('sample-upgrade')), findsOneWidget);
   });
+
+  testWidgets(
+    'sample upgrade opens Pro; missing gateway shows limitation without CTA',
+    (tester) async {
+      gateway.snapshot = const PurchaseSnapshot(EntitlementState.inactive);
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+      await show(tester, const Key('sample-open-pro'));
+      await tester.tap(find.byKey(const Key('sample-open-pro')));
+      await tester.pumpAndSettle();
+      expect(find.text('Kinship Pro'), findsWidgets);
+      expect(find.byKey(const Key('pro-status')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(buildScreen(withoutPurchaseGateway: true));
+      await tester.pumpAndSettle();
+      await show(tester, const Key('sample-upgrade'));
+      expect(
+        find.textContaining('Pro status could not be verified'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('sample-open-pro')), findsNothing);
+      expect(find.byKey(const Key('open-pro')), findsNothing);
+    },
+  );
 
   testWidgets('late initial status cannot replace newer Pro update', (
     tester,

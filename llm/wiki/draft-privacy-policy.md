@@ -24,7 +24,7 @@ An optional RevenueCat Customer Center is a possible future feature and is not c
 
 ## Storage, backups, and deletion
 
-Imported history is stored locally in the app's SQLite database. iOS device or computer backups may include app data depending on Apple's behavior and your device, account, and backup settings. Kinship does not make a blanket claim that data never leaves your device: purchase-related data is sent to Apple and RevenueCat as described above.
+Imported history, account preferences, and private notes are stored locally in the app's SQLite database. iOS device or computer backups may include app data depending on Apple's behavior and your device, account, and backup settings. Kinship does not make a blanket claim that data never leaves your device: purchase-related data is sent to Apple and RevenueCat as described above.
 
 Before publication, verify exactly which in-app controls currently delete imported history and what each control removes. Do not claim that users can delete history or all app data in a particular way until verified. Removing the app or changing backup settings may not remove copies already present in backups; verify platform behavior and explain applicable limits accurately.
 

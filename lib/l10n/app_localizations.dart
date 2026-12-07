@@ -335,14 +335,170 @@ abstract class AppLocalizations {
   /// No description provided for @followingOnly.
   ///
   /// In en, this message translates to:
-  /// **'Following only'**
+  /// **'Only you follow'**
   String get followingOnly;
 
   /// No description provided for @followerOnly.
   ///
   /// In en, this message translates to:
-  /// **'Follower only'**
+  /// **'Only they follow'**
   String get followerOnly;
+
+  /// No description provided for @accountRelationshipDirectionExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'One-way follows are based on saved exports, not live Instagram status.'**
+  String get accountRelationshipDirectionExplanation;
+
+  /// No description provided for @retrySavedResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get retrySavedResults;
+
+  /// No description provided for @accountFiltersAndSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters and sort'**
+  String get accountFiltersAndSort;
+
+  /// No description provided for @accountApplyFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply filters'**
+  String get accountApplyFilters;
+
+  /// No description provided for @accountSavePreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Save preferences'**
+  String get accountSavePreferences;
+
+  /// No description provided for @accountPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Account preferences'**
+  String get accountPreferences;
+
+  /// No description provided for @accountSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get accountSort;
+
+  /// No description provided for @accountSampleShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} from the sample'**
+  String accountSampleShowing(int shown);
+
+  /// No description provided for @accountSortUsernameAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Username A–Z'**
+  String get accountSortUsernameAscending;
+
+  /// No description provided for @accountSortUsernameDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Username Z–A'**
+  String get accountSortUsernameDescending;
+
+  /// No description provided for @accountSortRecentlyObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added to saved results'**
+  String get accountSortRecentlyObserved;
+
+  /// No description provided for @accountIncludeIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'Include ignored accounts'**
+  String get accountIncludeIgnored;
+
+  /// No description provided for @accountIncludeKeepFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Include accounts marked Keep following'**
+  String get accountIncludeKeepFollowing;
+
+  /// No description provided for @accountIncludeDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Include accounts marked deleted'**
+  String get accountIncludeDeleted;
+
+  /// No description provided for @accountManualStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal label'**
+  String get accountManualStatus;
+
+  /// No description provided for @accountStatusAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All personal labels'**
+  String get accountStatusAll;
+
+  /// No description provided for @accountStatusNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No label'**
+  String get accountStatusNone;
+
+  /// No description provided for @accountStatusDeactivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked deactivated'**
+  String get accountStatusDeactivated;
+
+  /// No description provided for @accountStatusDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked deleted'**
+  String get accountStatusDeleted;
+
+  /// No description provided for @accountIgnore.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore account'**
+  String get accountIgnore;
+
+  /// No description provided for @accountKeepFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep following'**
+  String get accountKeepFollowing;
+
+  /// No description provided for @accountPrivateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Private note'**
+  String get accountPrivateNote;
+
+  /// No description provided for @accountPreferenceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save account preferences. Try again.'**
+  String get accountPreferenceSaveFailed;
+
+  /// No description provided for @accountPreferenceExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'These preferences are saved on this device. Personal labels aren’t verified by Instagram and don’t change your import results.'**
+  String get accountPreferenceExplanation;
+
+  /// No description provided for @accountFirstObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'First seen in import {importId}'**
+  String accountFirstObserved(int importId);
+
+  /// No description provided for @accountLastObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen in import {importId}'**
+  String accountLastObserved(int importId);
 
   /// No description provided for @unknown.
   ///

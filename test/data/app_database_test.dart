@@ -10,7 +10,7 @@ void main() {
   setUp(() => directory = Directory.systemTemp.createTempSync('kinship-db-'));
   tearDown(() => directory.deleteSync(recursive: true));
 
-  test('creates v1 tables and reopens intact', () async {
+  test('creates v2 tables and reopens intact', () async {
     final file = File('${directory.path}/history.sqlite');
     var db = AppDatabase.openFile(file);
     await db.customSelect('SELECT * FROM imports').get();
@@ -38,6 +38,91 @@ void main() {
     );
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     await db.close();
+  });
+
+  test(
+    'v1 migration preserves history, adds preferences, and reopens',
+    () async {
+      final file = File('${directory.path}/upgrade.sqlite');
+      var db = AppDatabase.openFile(file);
+      await db.customSelect('SELECT * FROM imports').get();
+      await db.customStatement(
+        "INSERT INTO imports (parser_version, digest) VALUES ('v1', 'kept')",
+      );
+      await db.customStatement(
+        "INSERT INTO observed_accounts (canonical_username, first_display_username, first_seen_import_id) VALUES ('user', 'User', 1)",
+      );
+      await db.close();
+      final raw = sqlite3.open(file.path);
+      raw.execute('DROP TABLE account_preferences');
+      raw.execute('PRAGMA user_version = 1');
+      raw.close();
+
+      db = AppDatabase.openFile(file);
+      await db.customSelect('SELECT * FROM account_preferences').get();
+      expect(
+        (await db.customSelect('SELECT digest FROM imports').getSingle())
+            .read<String>('digest'),
+        'kept',
+      );
+      await db.customStatement(
+        "INSERT INTO account_preferences (account_id, ignored) VALUES (1, 1)",
+      );
+      await db.close();
+      db = AppDatabase.openFile(file);
+      expect(
+        (await db
+                .customSelect('SELECT ignored FROM account_preferences')
+                .getSingle())
+            .read<bool>('ignored'),
+        isTrue,
+      );
+      expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
+      await db.close();
+    },
+  );
+
+  test('failed v1 migration rolls back schema and retains history', () async {
+    final file = File('${directory.path}/rollback.sqlite');
+    final initial = AppDatabase.openFile(file);
+    await initial.customSelect('SELECT * FROM imports').get();
+    await initial.customStatement(
+      "INSERT INTO imports (parser_version, digest) VALUES ('v1', 'kept')",
+    );
+    await initial.customStatement(
+      "INSERT INTO observed_accounts (canonical_username, first_display_username, first_seen_import_id) VALUES ('rollback', 'Rollback', 1)",
+    );
+    await initial.close();
+    final raw = sqlite3.open(file.path);
+    raw.execute('DROP TABLE account_preferences');
+    raw.execute(
+      'CREATE TABLE account_preferences (account_id INTEGER PRIMARY KEY)',
+    );
+    raw.execute(
+      "INSERT INTO account_preferences VALUES ((SELECT id FROM observed_accounts WHERE canonical_username='rollback'))",
+    );
+    raw.execute('PRAGMA user_version = 1');
+    raw.close();
+    final db = AppDatabase.openFile(file);
+    await expectLater(
+      db.customSelect('SELECT * FROM account_preferences').get(),
+      throwsA(anything),
+    );
+    await db.close();
+    final inspect = sqlite3.open(file.path);
+    expect(inspect.select('PRAGMA user_version').first.values.first, 1);
+    expect(
+      inspect.select("SELECT digest FROM imports").first.values.first,
+      'kept',
+    );
+    expect(
+      inspect
+          .select("PRAGMA table_info('account_preferences')")
+          .first
+          .values[1],
+      'account_id',
+    );
+    inspect.close();
   });
 
   test('enforces foreign keys and checks', () async {

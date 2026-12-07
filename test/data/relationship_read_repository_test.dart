@@ -229,4 +229,87 @@ void main() {
     expect(page.totalCount, 205);
     expect(page.rows.first.username, 'pageuser1000');
   });
+
+  test(
+    'preferences, eligibility, manual status, sorting, facts and reopen',
+    () async {
+      final names = ['alpha', 'beta', 'gamma'];
+      final parsed = ParsedImport(
+        sides: {
+          RelationshipSide.following: ParsedImportSide(
+            observations: names
+                .map(
+                  (n) => RelationshipObservation(
+                    identity: UsernameIdentity.tryParse(n)!,
+                    sourceTimestamp: null,
+                  ),
+                )
+                .toList(),
+            rowCount: names.length,
+            invalidCount: 0,
+            duplicateCount: 0,
+          ),
+        },
+        warningCodes: const [],
+        recognizedFileCount: 1,
+      );
+      await ImportRepository(db).commitImport(parsed, const {
+        RelationshipSide.following: Coverage.partial,
+      });
+      final repo = RelationshipReadRepository(db);
+      await repo.setAccountPreferences('alpha', ignored: true, note: 'private');
+      await repo.setAccountPreferences(
+        'beta',
+        keepFollowing: true,
+        manualStatus: AccountManualStatus.deleted,
+      );
+      expect((await repo.page(includeIgnored: false)).totalCount, 2);
+      expect((await repo.page(includeKeepFollowing: false)).totalCount, 2);
+      expect((await repo.page(includeDeleted: false)).totalCount, 2);
+      expect(
+        (await repo.page(manualStatus: AccountManualStatus.deleted))
+            .rows
+            .single
+            .username,
+        'beta',
+      );
+      expect(
+        (await repo.page(
+          category: RelationshipCategory.unknown,
+          manualStatus: AccountManualStatus.deleted,
+        )).totalCount,
+        1,
+      );
+      expect(
+        (await repo.page(sort: AccountSort.usernameDescending))
+            .rows
+            .first
+            .username,
+        'gamma',
+      );
+      final recent = await repo.page(sort: AccountSort.recentlyObserved);
+      expect(recent.rows.map((r) => r.username), ['alpha', 'beta', 'gamma']);
+      expect(recent.rows.first.firstObservedImportId, 1);
+      expect(recent.rows.first.lastObservedImportId, 1);
+      expect(recent.rows.first.ignored, isTrue);
+      expect(recent.rows.first.note, 'private');
+      expect(recent.rows.first.manualStatus, AccountManualStatus.none);
+      expect((await repo.counts(includeIgnored: false)).unknown, 2);
+      await db.close();
+      db = AppDatabase.openFile(File('${dir.path}/db'));
+      await db.customSelect('SELECT * FROM account_preferences').get();
+      final reopened = RelationshipReadRepository(db);
+      final row = (await reopened.page(search: 'alpha')).rows.single;
+      expect(row.ignored, isTrue);
+      expect(row.note, 'private');
+      expect(
+        (await reopened.page(search: 'beta')).rows.single.keepFollowing,
+        isTrue,
+      );
+      expect(
+        (await reopened.page(search: 'beta')).rows.single.manualStatus,
+        AccountManualStatus.deleted,
+      );
+    },
+  );
 }

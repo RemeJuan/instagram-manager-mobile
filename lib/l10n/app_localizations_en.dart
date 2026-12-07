@@ -129,10 +129,98 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mutual => 'Mutual';
 
   @override
-  String get followingOnly => 'Following only';
+  String get followingOnly => 'Only you follow';
 
   @override
-  String get followerOnly => 'Follower only';
+  String get followerOnly => 'Only they follow';
+
+  @override
+  String get accountRelationshipDirectionExplanation =>
+      'One-way follows are based on saved exports, not live Instagram status.';
+
+  @override
+  String get retrySavedResults => 'Try again';
+
+  @override
+  String get accountFiltersAndSort => 'Filters and sort';
+
+  @override
+  String get accountApplyFilters => 'Apply filters';
+
+  @override
+  String get accountSavePreferences => 'Save preferences';
+
+  @override
+  String get accountPreferences => 'Account preferences';
+
+  @override
+  String get accountSort => 'Sort by';
+
+  @override
+  String accountSampleShowing(int shown) {
+    return 'Showing $shown from the sample';
+  }
+
+  @override
+  String get accountSortUsernameAscending => 'Username A–Z';
+
+  @override
+  String get accountSortUsernameDescending => 'Username Z–A';
+
+  @override
+  String get accountSortRecentlyObserved => 'Recently added to saved results';
+
+  @override
+  String get accountIncludeIgnored => 'Include ignored accounts';
+
+  @override
+  String get accountIncludeKeepFollowing =>
+      'Include accounts marked Keep following';
+
+  @override
+  String get accountIncludeDeleted => 'Include accounts marked deleted';
+
+  @override
+  String get accountManualStatus => 'Personal label';
+
+  @override
+  String get accountStatusAll => 'All personal labels';
+
+  @override
+  String get accountStatusNone => 'No label';
+
+  @override
+  String get accountStatusDeactivated => 'Marked deactivated';
+
+  @override
+  String get accountStatusDeleted => 'Marked deleted';
+
+  @override
+  String get accountIgnore => 'Ignore account';
+
+  @override
+  String get accountKeepFollowing => 'Keep following';
+
+  @override
+  String get accountPrivateNote => 'Private note';
+
+  @override
+  String get accountPreferenceSaveFailed =>
+      'Could not save account preferences. Try again.';
+
+  @override
+  String get accountPreferenceExplanation =>
+      'These preferences are saved on this device. Personal labels aren’t verified by Instagram and don’t change your import results.';
+
+  @override
+  String accountFirstObserved(int importId) {
+    return 'First seen in import $importId';
+  }
+
+  @override
+  String accountLastObserved(int importId) {
+    return 'Last seen in import $importId';
+  }
 
   @override
   String get unknown => 'Unknown';
@@ -586,10 +674,98 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   String get mutual => 'Mutual';
 
   @override
-  String get followingOnly => 'Following only';
+  String get followingOnly => 'Only you follow';
 
   @override
-  String get followerOnly => 'Follower only';
+  String get followerOnly => 'Only they follow';
+
+  @override
+  String get accountRelationshipDirectionExplanation =>
+      'One-way follows are based on saved exports, not live Instagram status.';
+
+  @override
+  String get retrySavedResults => 'Try again';
+
+  @override
+  String get accountFiltersAndSort => 'Filters and sort';
+
+  @override
+  String get accountApplyFilters => 'Apply filters';
+
+  @override
+  String get accountSavePreferences => 'Save preferences';
+
+  @override
+  String get accountPreferences => 'Account preferences';
+
+  @override
+  String get accountSort => 'Sort by';
+
+  @override
+  String accountSampleShowing(int shown) {
+    return 'Showing $shown from the sample';
+  }
+
+  @override
+  String get accountSortUsernameAscending => 'Username A–Z';
+
+  @override
+  String get accountSortUsernameDescending => 'Username Z–A';
+
+  @override
+  String get accountSortRecentlyObserved => 'Recently added to saved results';
+
+  @override
+  String get accountIncludeIgnored => 'Include ignored accounts';
+
+  @override
+  String get accountIncludeKeepFollowing =>
+      'Include accounts marked Keep following';
+
+  @override
+  String get accountIncludeDeleted => 'Include accounts marked deleted';
+
+  @override
+  String get accountManualStatus => 'Personal label';
+
+  @override
+  String get accountStatusAll => 'All personal labels';
+
+  @override
+  String get accountStatusNone => 'No label';
+
+  @override
+  String get accountStatusDeactivated => 'Marked deactivated';
+
+  @override
+  String get accountStatusDeleted => 'Marked deleted';
+
+  @override
+  String get accountIgnore => 'Ignore account';
+
+  @override
+  String get accountKeepFollowing => 'Keep following';
+
+  @override
+  String get accountPrivateNote => 'Private note';
+
+  @override
+  String get accountPreferenceSaveFailed =>
+      'Could not save account preferences. Try again.';
+
+  @override
+  String get accountPreferenceExplanation =>
+      'These preferences are saved on this device. Personal labels aren’t verified by Instagram and don’t change your import results.';
+
+  @override
+  String accountFirstObserved(int importId) {
+    return 'First seen in import $importId';
+  }
+
+  @override
+  String accountLastObserved(int importId) {
+    return 'Last seen in import $importId';
+  }
 
   @override
   String get unknown => 'Unknown';

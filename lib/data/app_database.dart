@@ -6,6 +6,8 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 part 'app_database.g.dart';
 
+const _databaseVersion = 2;
+
 class Imports extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get parserVersion => text()();
@@ -40,6 +42,26 @@ class ObservedAccounts extends Table {
   TextColumn get canonicalUsername => text().unique()();
   TextColumn get firstDisplayUsername => text()();
   IntColumn get firstSeenImportId => integer().references(Imports, #id)();
+}
+
+class AccountPreferences extends Table {
+  IntColumn get accountId => integer().references(
+    ObservedAccounts,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  BoolColumn get ignored => boolean().withDefault(const Constant(false))();
+  BoolColumn get keepFollowing =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get manualStatus => text().withDefault(const Constant('none'))();
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {accountId};
+  @override
+  List<String> get customConstraints => [
+    "CHECK (manual_status IN ('none', 'inactive', 'deleted'))",
+  ];
 }
 
 class ImportEntries extends Table {
@@ -133,6 +155,7 @@ class ImportWarnings extends Table {
     RelationshipStates,
     RelationshipChanges,
     ImportWarnings,
+    AccountPreferences,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -141,14 +164,29 @@ class AppDatabase extends _$AppDatabase {
   static AppDatabase openFile(File file) => AppDatabase(_openDatabase(file));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => _databaseVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await transaction(() async {
         await m.createAll();
-        await customStatement('PRAGMA user_version = 1');
+        await customStatement('PRAGMA user_version = $_databaseVersion');
+      });
+    },
+    onUpgrade: (m, from, to) async {
+      await transaction(() async {
+        if (from < _databaseVersion) {
+          await customStatement(
+            'CREATE TABLE account_preferences ('
+            'account_id INTEGER NOT NULL PRIMARY KEY REFERENCES observed_accounts(id) ON DELETE CASCADE, '
+            'ignored INTEGER NOT NULL DEFAULT 0, '
+            'keep_following INTEGER NOT NULL DEFAULT 0, '
+            "manual_status TEXT NOT NULL DEFAULT 'none' CHECK (manual_status IN ('none', 'inactive', 'deleted')), "
+            "note TEXT NOT NULL DEFAULT '')",
+          );
+        }
+        await customStatement('PRAGMA user_version = $_databaseVersion');
       });
     },
     beforeOpen: (details) async {
@@ -168,7 +206,9 @@ QueryExecutor _openDatabase(File file) {
   try {
     raw.execute('PRAGMA foreign_keys = ON');
     final version = raw.select('PRAGMA user_version').first.values.first as int;
-    if (version > 1) throw StateError('Unsupported database version: $version');
+    if (version > _databaseVersion) {
+      throw StateError('Unsupported database version: $version');
+    }
     if (version == 0) {
       final tables = raw.select(
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",

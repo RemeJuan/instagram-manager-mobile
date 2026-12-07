@@ -160,9 +160,9 @@ Start at `user_version = 1` with additive, transactional version-by-version migr
 | `relationship_states` | `(account_id, side)` primary key; `present`/`absent` status (no row means unknown), first/last positive import IDs, first/latest complete-absence evidence import IDs. Projection of import evidence, not a relationship-event clock. |
 | `relationship_changes` | Import/account/side, kind (`first_observed`, `returned_after_absence`, `absence_first_detected`), optional prior evidence import ID; composite FK to imported side. No exact follow/unfollow date. |
 | `import_warnings` | Import ID, warning code and count; no username, archive path or raw content in diagnostics. |
-| Future only | Notes/preferences or explicit username link if validated product need appears. Do not add speculative tables now. |
+| `account_preferences` | Local ignore/keep-following flags, optional personal status and private note, keyed by observed account. Added in schema v2 without rewriting import evidence. A preference follows the saved username record, not a verified Instagram identity. |
 
-Consider `observed_accounts` as a clearer table name than `accounts` if it helps communicate username-only identity. Add indexes for import sequence, side/account entries, normalized username and change history. Enforce foreign keys, side/coverage enums, and atomic transaction for commit. Initial v1 tests cover creation/reopen, rollback, FK check and unsupported newer version; add v1→v2 preservation tests when v2 migration exists.
+`observed_accounts` represents username-only identity. Database tests cover creation/reopen, v1→v2 history preservation and rollback, foreign-key constraints, and unsupported newer versions.
 
 ## 6. MVP boundary and trust UX
 
@@ -171,16 +171,17 @@ Commercially credible MVP:
 - Import Instagram export ZIP; support standalone JSON only if it preserves first-run usefulness without confusing users.
 - Preview validation results, recognized sides/files, coverage, warnings, invalid/duplicate counts and possible removals before save.
 - Explicit complete/partial decision per side; partial is default. Clarify that complete means user asserts export covers that side; archive alone does not prove it.
-- Followers/following summary; mutual, following-only and follower-only relationships.
-- Bounded category lists (up to 10 entries per category), copy username, open canonical Instagram profile. Search, All view, paging and evidence are not currently implemented.
+- Followers/following summary; mutual, “Only you follow,” “Only they follow,” and uncertain relationships. Labels describe saved evidence, not live Instagram status.
+- Free sample of up to 10 entries per category; Pro adds complete lists, All view, username search and evidence details. Load full results in bounded batches as the user scrolls, not through Previous/Next buttons.
+- Copy usernames, open canonical Instagram profiles, and manage local account preferences. Accounts filters control visibility of ignored, keep-following and manually marked deleted accounts, personal status, and sort order. Home totals remain based on imported evidence; free filters and sorting apply only to the fixed sample.
 - Re-import local snapshot; compare snapshots and show gained/lost observations with evidence and limitations.
 - Import history and timeline; show source export timestamps as export timestamps, and unavailable when absent.
 - Local persistence, settings, export instructions, privacy explanation, delete local data.
 - Free/paywall boundary; $9.99 lifetime unlock and restore.
 
-**Language rules:** “Not present in this complete followers snapshot” rather than “unfollowed you.” “First detected in export on [date]” only if supported by a source timestamp and its semantics are understood; otherwise “first observed in import [sequence] (date unavailable).” “Username changed” requires supportable identity evidence; otherwise show two usernames and state Kinship cannot link them. Do not state account deleted, blocked or deactivated.
+**Language rules:** “Not present in this complete followers snapshot” rather than “unfollowed you.” “First detected in export on [date]” only if supported by a source timestamp and its semantics are understood; otherwise “first observed in import [sequence] (date unavailable).” “Username changed” requires supportable identity evidence; otherwise show two usernames and state Kinship cannot link them. Do not infer deletion, blocking or deactivation. Deactivated/deleted labels are reversible, explicitly user-entered, and separate from evidence.
 
-Defer notes, advanced filters, automated rename resolution, charts, social features, AI, and custom export/backup. Multiple-account schema/entitlement can be added after primary flow; do not force it into v1 absent requirement.
+Defer automated rename resolution, charts, social features, AI, and custom export/backup. Multiple-account schema/entitlement can be added after primary flow; do not force it into v1 absent requirement.
 
 ## 7. Free vs lifetime boundary
 
@@ -188,7 +189,7 @@ Initial experiment (adjustable via one `EntitlementPolicy`, not per-widget produ
 
 **Free:** import and validate a real export; see account totals, parsed sides, coverage and warnings; see up to 10 results per category. Import counts, coverage details and restore remain free regardless of entitlement state.
 
-**Lifetime unlock (intended policy, not fully wired):** complete relationship lists; snapshot history and comparison/change detection; evidence/audit details; multiple accounts if shipped; advanced filtering if shipped. Current full lists are not gated by entitlement yet.
+**Lifetime unlock:** complete relationship lists, All view, username search, and evidence details. Snapshot history and comparison/change detection remain planned. Multiple accounts remain prospective. Local account preferences and filters do not unlock accounts outside the free sample.
 
 Do not paywall validation, parser/security warnings, partial/complete explanations, privacy controls or confirmation needed to avoid false conclusions. No subscription or time expiry. Configure product price in store; display localized store price. $9.99 is target, not a hardcoded display string.
 
@@ -280,7 +281,7 @@ Estimated total: **30–50 developer days**, excluding review/wait time and majo
 
 ## 13. Next implementation handoff
 
-Phase 0 automated evidence and conditional GO are recorded in the [spike report](kinship-mobile-phase-0-report.md). Stages 1–4 foundation, parser, history boundary and user-facing import/core-list flow are implemented as recorded above. Stage 5 timeline/comparison/evidence remains unbuilt. Stage 6 policy partly exists: active `kinship_pro` intends full lists, free/unknown capped at 10 per category, while import counts, coverage and restore stay free; there is no All/search/paging/evidence UI. Stage 7 RevenueCat integration does not yet establish real purchase behavior. Fake-backend tests and an unsigned iOS build are not StoreKit/TestFlight validation. Keep critical ZIP safety tests passing; do not treat deferred physical checks or purchase validation as passed or claim release readiness.
+Phase 0 automated evidence and conditional GO are recorded in the [spike report](kinship-mobile-phase-0-report.md). Stages 1–4 foundation, parser, history boundary and user-facing import/core-list flow are implemented as recorded above. Account evidence details are implemented; timeline/comparison remains outstanding. Active `kinship_pro` unlocks All, username search and complete lists with continuous scrolling; free/unknown remains a fixed sample of up to 10 per category. Import counts, coverage and restore stay free. Stage 7 RevenueCat integration does not yet establish real purchase behavior. Fake-backend tests and an unsigned iOS build are not StoreKit/TestFlight validation. Keep critical ZIP safety tests passing; do not treat deferred physical checks or purchase validation as passed or claim release readiness.
 
 ### Deferred private TestFlight release gates
 

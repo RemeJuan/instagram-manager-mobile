@@ -127,10 +127,96 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mutual => '相互';
 
   @override
-  String get followingOnly => 'フォロー中のみ';
+  String get followingOnly => '自分だけがフォロー';
 
   @override
-  String get followerOnly => 'フォロワーのみ';
+  String get followerOnly => '相手だけがフォロー';
+
+  @override
+  String get accountRelationshipDirectionExplanation =>
+      '一方向のフォローは、Instagramの現在の状態ではなく、保存したエクスポートに基づきます。';
+
+  @override
+  String get retrySavedResults => '再試行';
+
+  @override
+  String get accountFiltersAndSort => '絞り込みと並べ替え';
+
+  @override
+  String get accountApplyFilters => '絞り込みを適用';
+
+  @override
+  String get accountSavePreferences => '設定を保存';
+
+  @override
+  String get accountPreferences => 'アカウントの設定';
+
+  @override
+  String get accountSort => '並べ替え';
+
+  @override
+  String accountSampleShowing(int shown) {
+    return 'サンプルから$shown件を表示';
+  }
+
+  @override
+  String get accountSortUsernameAscending => 'ユーザー名（昇順）';
+
+  @override
+  String get accountSortUsernameDescending => 'ユーザー名（降順）';
+
+  @override
+  String get accountSortRecentlyObserved => '結果に追加された順（新しい順）';
+
+  @override
+  String get accountIncludeIgnored => '無視したアカウントを表示';
+
+  @override
+  String get accountIncludeKeepFollowing => '「フォローを続ける」とマークしたアカウントを表示';
+
+  @override
+  String get accountIncludeDeleted => '「削除済み」とマークしたアカウントを表示';
+
+  @override
+  String get accountManualStatus => '自分用ラベル';
+
+  @override
+  String get accountStatusAll => 'すべての自分用ラベル';
+
+  @override
+  String get accountStatusNone => 'ラベルなし';
+
+  @override
+  String get accountStatusDeactivated => '「停止中」とマーク済み';
+
+  @override
+  String get accountStatusDeleted => '「削除済み」とマーク済み';
+
+  @override
+  String get accountIgnore => 'アカウントを無視';
+
+  @override
+  String get accountKeepFollowing => 'フォローを続ける';
+
+  @override
+  String get accountPrivateNote => '非公開メモ';
+
+  @override
+  String get accountPreferenceSaveFailed => 'アカウントの設定を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get accountPreferenceExplanation =>
+      '設定はこのデバイスに保存されます。自分用ラベルはInstagramで確認されたものではなく、インポート結果には影響しません。';
+
+  @override
+  String accountFirstObserved(int importId) {
+    return '初回確認：インポート $importId';
+  }
+
+  @override
+  String accountLastObserved(int importId) {
+    return '最終確認：インポート $importId';
+  }
 
   @override
   String get unknown => '不明';

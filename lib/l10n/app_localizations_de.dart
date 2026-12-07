@@ -136,7 +136,97 @@ class AppLocalizationsDe extends AppLocalizations {
   String get followingOnly => 'Nur du folgst';
 
   @override
-  String get followerOnly => 'Folgt nur dir';
+  String get followerOnly => 'Nur die andere Seite folgt';
+
+  @override
+  String get accountRelationshipDirectionExplanation =>
+      'Einseitiges Folgen basiert auf gespeicherten Exporten, nicht auf dem aktuellen Stand bei Instagram.';
+
+  @override
+  String get retrySavedResults => 'Erneut versuchen';
+
+  @override
+  String get accountFiltersAndSort => 'Filter und Sortierung';
+
+  @override
+  String get accountApplyFilters => 'Filter anwenden';
+
+  @override
+  String get accountSavePreferences => 'Einstellungen speichern';
+
+  @override
+  String get accountPreferences => 'Kontoeinstellungen';
+
+  @override
+  String get accountSort => 'Sortieren nach';
+
+  @override
+  String accountSampleShowing(int shown) {
+    return '$shown aus der Vorschau';
+  }
+
+  @override
+  String get accountSortUsernameAscending => 'Benutzername A–Z';
+
+  @override
+  String get accountSortUsernameDescending => 'Benutzername Z–A';
+
+  @override
+  String get accountSortRecentlyObserved =>
+      'Zuletzt zu den Ergebnissen hinzugefügt';
+
+  @override
+  String get accountIncludeIgnored => 'Ignorierte Konten einbeziehen';
+
+  @override
+  String get accountIncludeKeepFollowing =>
+      'Konten mit „Weiter folgen“ einbeziehen';
+
+  @override
+  String get accountIncludeDeleted =>
+      'Als gelöscht markierte Konten einbeziehen';
+
+  @override
+  String get accountManualStatus => 'Eigene Markierung';
+
+  @override
+  String get accountStatusAll => 'Alle eigenen Markierungen';
+
+  @override
+  String get accountStatusNone => 'Keine Markierung';
+
+  @override
+  String get accountStatusDeactivated => 'Als deaktiviert markiert';
+
+  @override
+  String get accountStatusDeleted => 'Als gelöscht markiert';
+
+  @override
+  String get accountIgnore => 'Konto ignorieren';
+
+  @override
+  String get accountKeepFollowing => 'Weiter folgen';
+
+  @override
+  String get accountPrivateNote => 'Private Notiz';
+
+  @override
+  String get accountPreferenceSaveFailed =>
+      'Kontoeinstellungen konnten nicht gespeichert werden. Versuche es erneut.';
+
+  @override
+  String get accountPreferenceExplanation =>
+      'Diese Einstellungen bleiben auf diesem Gerät. Instagram bestätigt deine Markierungen nicht; sie ändern keine Importergebnisse.';
+
+  @override
+  String accountFirstObserved(int importId) {
+    return 'Erstmals in Import $importId erfasst';
+  }
+
+  @override
+  String accountLastObserved(int importId) {
+    return 'Zuletzt in Import $importId erfasst';
+  }
 
   @override
   String get unknown => 'Unbekannt';

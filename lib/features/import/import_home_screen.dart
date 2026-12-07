@@ -15,7 +15,32 @@ import 'package:kinship_mobile/purchases/purchase_gateway.dart';
 import 'package:kinship_mobile/purchases/capability_policy.dart';
 
 const _pageSize = 30;
+const _prefetchDistance = 480.0;
 const _ink = KinshipColors.ink;
+
+typedef _AccountFilters = ({
+  bool includeIgnored,
+  bool includeKeepFollowing,
+  bool includeDeleted,
+  AccountManualStatus? manualStatus,
+  AccountSort sort,
+});
+
+const _defaultAccountFilters = (
+  includeIgnored: false,
+  includeKeepFollowing: false,
+  includeDeleted: false,
+  manualStatus: null,
+  sort: AccountSort.usernameAscending,
+);
+
+String _statusLabel(AppLocalizations l, AccountManualStatus? status) =>
+    switch (status) {
+      null => l.accountStatusAll,
+      AccountManualStatus.none => l.accountStatusNone,
+      AccountManualStatus.inactive => l.accountStatusDeactivated,
+      AccountManualStatus.deleted => l.accountStatusDeleted,
+    };
 
 /// Local Stage 4 surface. Does not own storage, file access or URL launching.
 class ImportHomeScreen extends StatefulWidget {
@@ -44,13 +69,17 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
   final _choices = <RelationshipSide, Coverage>{};
   final _proposals = <RelationshipSide, AbsenceReviewProposal>{};
   final _counts = <RelationshipCategory, int?>{};
+  final _homeCounts = <RelationshipCategory, int?>{};
   final _rows = <RelationshipRow>[];
   final _search = TextEditingController();
+  final _accountScroll = ScrollController();
   RelationshipCategory? _category;
+  _AccountFilters _filters = _defaultAccountFilters;
   int? _revision;
   int _total = 0;
-  int _offset = 0;
+  String _committedSearch = '';
   int _queryVersion = 0;
+  int _homeCountsVersion = 0;
   int _entitlementVersion = 0;
   PurchaseSnapshot _entitlement = const PurchaseSnapshot(
     EntitlementState.unknown,
@@ -59,19 +88,24 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
   int _tab = 0;
   bool _busy = false;
   bool _loadingRows = false;
+  bool _hasMoreRows = false;
+  bool _rowLoadFailed = false;
+  bool _trimmedFreeSample = false;
   bool _reviewReady = false;
-  bool _detailsVisible = false;
+  ModalRoute<dynamic>? _evidenceRoute;
   String? _notice;
 
   @override
   void initState() {
     super.initState();
     _category = RelationshipCategory.mutual;
+    _accountScroll.addListener(_maybeLoadMore);
     final gateway = widget.purchaseGateway;
     if (gateway != null) {
       _purchaseUpdates = gateway.updates.listen(_applyEntitlement);
       _refreshEntitlement();
     }
+    _refreshHomeCounts();
     _reloadDashboard();
   }
 
@@ -81,9 +115,12 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
   void _applyEntitlement(PurchaseSnapshot snapshot) {
     if (!mounted) return;
     _entitlementVersion++;
-    if (!snapshot.isPro && _detailsVisible) {
-      _detailsVisible = false;
-      Navigator.of(context).pop();
+    if (!snapshot.isPro) {
+      final route = _evidenceRoute;
+      _evidenceRoute = null;
+      if (route != null && route.isActive) {
+        route.navigator?.removeRoute(route);
+      }
     }
     final previous = _fullLists;
     setState(() {
@@ -91,9 +128,7 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
       if (!snapshot.isPro) {
         _category ??= RelationshipCategory.mutual;
         _search.clear();
-        _offset = 0;
-        _rows.clear();
-        _total = 0;
+        _committedSearch = '';
       } else if (!previous) {
         _category = null;
       }
@@ -122,6 +157,7 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
     _queryVersion++;
     _purchaseUpdates?.cancel();
     _search.dispose();
+    _accountScroll.dispose();
     super.dispose();
   }
 
@@ -232,12 +268,14 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
             _preview = null;
             _notice = l.importSaved;
           });
+          _refreshHomeCounts();
           await _reloadDashboard();
         case CommitStatus.replay:
           setState(() {
             _preview = null;
             _notice = l.importAlreadySaved;
           });
+          _refreshHomeCounts();
           await _reloadDashboard();
         case CommitStatus.stale:
           setState(() {
@@ -257,75 +295,200 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
     }
   }
 
-  Future<void> _reloadDashboard() async {
-    _offset = 0;
-    await _loadPage(refreshCounts: true);
+  Map<RelationshipCategory, int> _categoryCounts(RelationshipCounts counts) => {
+    RelationshipCategory.mutual: counts.mutual,
+    RelationshipCategory.followingOnly: counts.followingOnly,
+    RelationshipCategory.followerOnly: counts.followerOnly,
+    RelationshipCategory.unknown: counts.unknown,
+  };
+
+  Future<void> _refreshHomeCounts() async {
+    final version = ++_homeCountsVersion;
+    try {
+      final counts = await widget.read.counts();
+      if (!mounted || version != _homeCountsVersion) return;
+      setState(() {
+        _homeCounts
+          ..clear()
+          ..addAll(_categoryCounts(counts));
+      });
+    } on Object {
+      // Home retains the last known counts; Accounts has its own retry state.
+    }
   }
 
-  Future<void> _loadPage({required bool refreshCounts}) async {
-    if (!mounted) return;
-    final full = _fullLists;
+  Future<void> _reloadDashboard() async {
     final version = ++_queryVersion;
     setState(() {
       _loadingRows = true;
+      _rowLoadFailed = false;
+      _hasMoreRows = false;
+      _trimmedFreeSample = false;
+      _counts.clear();
       _rows.clear();
+      _total = 0;
     });
+    if (_accountScroll.hasClients) _accountScroll.jumpTo(0);
+    await _loadRows(version: version, offset: 0);
+  }
+
+  Future<void> _loadRows({required int version, required int offset}) async {
+    final full = _fullLists;
+    final search = full ? _committedSearch : '';
+    final category = full
+        ? _category
+        : (_category ?? RelationshipCategory.mutual);
+    final limit = full ? _pageSize : CapabilityPolicy.freeSampleLimit;
+    final filters = _filters;
+    final includeDeleted =
+        filters.includeDeleted ||
+        filters.manualStatus == AccountManualStatus.deleted;
+    final read = widget.read;
+    bool current() => mounted && version == _queryVersion && full == _fullLists;
     try {
       RelationshipCounts? counts;
-      if (refreshCounts) {
-        counts = await widget.read.counts(
-          search: full ? _search.text.trim() : '',
+      if (offset == 0) {
+        counts = await read.counts(
+          search: search,
+          includeIgnored: filters.includeIgnored,
+          includeKeepFollowing: filters.includeKeepFollowing,
+          includeDeleted: includeDeleted,
+          manualStatus: filters.manualStatus,
         );
+        if (!current()) return;
       }
-      final page = await widget.read.page(
-        category: full ? _category : (_category ?? RelationshipCategory.mutual),
-        search: full ? _search.text.trim() : '',
-        limit: full ? _pageSize : CapabilityPolicy.freeSampleLimit,
-        offset: full ? _offset : 0,
+      final page = await read.page(
+        category: category,
+        search: search,
+        limit: limit,
+        offset: offset,
+        includeIgnored: !full || filters.includeIgnored,
+        includeKeepFollowing: !full || filters.includeKeepFollowing,
+        includeDeleted: !full || includeDeleted,
+        manualStatus: full ? filters.manualStatus : null,
+        sort: full ? filters.sort : AccountSort.usernameAscending,
       );
-      if (!mounted || version != _queryVersion || full != _fullLists) return;
+      if (!current()) return;
+      // Free tools may rearrange or hide the fixed sample, never expose new rows.
+      final batch = page.rows.take(limit);
+      final rows = full ? batch : _filterSample(batch, filters);
+      final total = !full && counts != null
+          ? _categoryCounts(counts)[category] ?? 0
+          : page.totalCount;
       setState(() {
         if (counts != null) {
           _counts
             ..clear()
-            ..addAll({
-              RelationshipCategory.mutual: counts.mutual,
-              RelationshipCategory.followingOnly: counts.followingOnly,
-              RelationshipCategory.followerOnly: counts.followerOnly,
-              RelationshipCategory.unknown: counts.unknown,
-            });
+            ..addAll(_categoryCounts(counts));
         }
-        _rows.addAll(
-          page.rows.take(full ? _pageSize : CapabilityPolicy.freeSampleLimit),
-        );
-        _total = page.totalCount;
+        _rows.addAll(rows);
+        _total = total;
+        _trimmedFreeSample = !full && rows.length < batch.length;
+        _hasMoreRows =
+            full && page.rows.isNotEmpty && _rows.length < page.totalCount;
+        _loadingRows = false;
       });
+      _checkScrollAfterLayout();
     } on Object {
-      if (mounted && version == _queryVersion) {
+      if (current()) {
         setState(() {
-          _offset = 0;
-          _total = 0;
-          _notice = l.savedResultsUnavailable;
+          _rowLoadFailed = true;
+          _loadingRows = false;
         });
-      }
-    } finally {
-      if (mounted && version == _queryVersion) {
-        setState(() => _loadingRows = false);
       }
     }
   }
 
-  void _changePage(int offset) {
+  List<RelationshipRow> _filterSample(
+    Iterable<RelationshipRow> rows,
+    _AccountFilters filters,
+  ) {
+    final visible = rows.where((row) {
+      final status = row.manualStatus;
+      return (filters.includeIgnored || !row.ignored) &&
+          (filters.includeKeepFollowing || !row.keepFollowing) &&
+          (filters.includeDeleted ||
+              filters.manualStatus == AccountManualStatus.deleted ||
+              status != AccountManualStatus.deleted) &&
+          (filters.manualStatus == null || filters.manualStatus == status);
+    }).toList();
+    switch (filters.sort) {
+      case AccountSort.usernameAscending:
+        return visible;
+      case AccountSort.usernameDescending:
+        return visible.reversed.toList();
+      case AccountSort.recentlyObserved:
+        return visible..sort((a, b) {
+          final newest = (b.firstObservedImportId ?? -1).compareTo(
+            a.firstObservedImportId ?? -1,
+          );
+          return newest == 0 ? a.username.compareTo(b.username) : newest;
+        });
+    }
+  }
+
+  void _checkScrollAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeLoadMore();
+    });
+  }
+
+  void _maybeLoadMore() {
+    if (_tab != 1 ||
+        !_fullLists ||
+        !_hasMoreRows ||
+        _loadingRows ||
+        _rowLoadFailed ||
+        !_accountScroll.hasClients) {
+      return;
+    }
+    final position = _accountScroll.position;
+    if (position.hasContentDimensions &&
+        position.extentAfter < _prefetchDistance) {
+      _loadMore();
+    }
+  }
+
+  void _loadMore() {
+    if (!_fullLists || !_hasMoreRows || _loadingRows) return;
+    setState(() {
+      _loadingRows = true;
+      _rowLoadFailed = false;
+    });
+    unawaited(_loadRows(version: _queryVersion, offset: _rows.length));
+  }
+
+  void _submitSearch() {
     if (!_fullLists) return;
-    if (_loadingRows || offset < 0 || offset >= _total) return;
-    _offset = offset;
-    _loadPage(refreshCounts: false);
+    _committedSearch = _search.text.trim();
+    unawaited(_reloadDashboard());
+  }
+
+  void _selectTab(int index) {
+    setState(() => _tab = index);
+    if (index == 1) _checkScrollAfterLayout();
   }
 
   void _filter(RelationshipCategory? category) {
     if (!_fullLists && category == null) return;
+    if (_category == category) return;
     setState(() => _category = category);
     _reloadDashboard();
+  }
+
+  Future<void> _showAccountFilters() async {
+    FocusScope.of(context).unfocus();
+    final filters = await showModalBottomSheet<_AccountFilters>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) =>
+          _AccountFilterSheet(initial: _filters, isSample: !_fullLists),
+    );
+    if (!mounted || filters == null || filters == _filters) return;
+    _filters = filters;
+    await _reloadDashboard();
   }
 
   Future<void> _copy(String username) async {
@@ -376,7 +539,9 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final preview = _preview;
-    final hasSavedAccounts = _counts.values.whereType<int>().any((n) => n > 0);
+    final hasSavedAccounts = _homeCounts.values.whereType<int>().any(
+      (n) => n > 0,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -422,7 +587,7 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
+        onDestinationSelected: _selectTab,
         destinations: [
           NavigationDestination(
             key: Key('nav-home'),
@@ -442,209 +607,252 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
+            child: CustomScrollView(
               key: ValueKey('view-$_tab'),
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-              children: [
-                if (_tab == 0) ...[
-                  Text(
-                    l.homeHeadline,
-                    style: hasSavedAccounts
-                        ? Theme.of(context).textTheme.headlineSmall
-                        : Theme.of(context).textTheme.headlineLarge,
-                  ),
-                  if (!hasSavedAccounts) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      l.homeIntro,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ],
-                  SizedBox(height: hasSavedAccounts ? 14 : 24),
-                  _heroCard(preview, compact: hasSavedAccounts),
-                ] else ...[
-                  Text(
-                    l.savedAccounts,
-                    style: Theme.of(context).textTheme.headlineLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    l.savedAccountsIntro,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  if (!_entitlement.isPro) ...[
-                    const SizedBox(height: 18),
-                    Container(
-                      key: const Key('sample-upgrade'),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: KinshipColors.mint,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l.sampleHeading,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _entitlement.state == EntitlementState.unknown
-                                ? l.sampleUnknown
-                                : l.sampleDescription,
-                          ),
-                          if (widget.purchaseGateway != null) ...[
-                            const SizedBox(height: 10),
-                            TextButton.icon(
-                              key: const Key('sample-open-pro'),
-                              onPressed: _openPro,
-                              icon: const Icon(Icons.auto_awesome_outlined),
-                              label: Text(l.sampleUnlock),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-                if (_busy || _loadingRows) ...[
-                  const SizedBox(height: 12),
-                  LinearProgressIndicator(semanticsLabel: l.working),
-                ],
-                if (_notice != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _notice!,
-                        key: const Key('import-notice'),
-                        style: TextStyle(color: colors.onSurface),
-                      ),
-                    ),
-                  ),
-                if (_tab == 0) ...[
-                  if (preview != null) ...[
-                    const SizedBox(height: 26),
-                    _previewPanel(preview),
-                  ],
-                  SizedBox(height: hasSavedAccounts ? 22 : 32),
-                  Text(
-                    l.yourConnections,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    l.savedCountsNote,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  _statTiles(),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    key: const Key('explore-accounts'),
-                    onPressed: () => setState(() => _tab = 1),
-                    icon: const Icon(Icons.arrow_forward),
-                    label: Text(l.exploreAccounts),
-                  ),
-                ],
-                if (_tab == 1) ...[
-                  const SizedBox(height: 24),
-                  if (_fullLists)
-                    TextField(
-                      key: const Key('search-field'),
-                      controller: _search,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        labelText: l.searchSavedUsernames,
-                        hintText: l.usernameHint,
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: IconButton(
-                          tooltip: l.searchAction,
-                          onPressed: _reloadDashboard,
-                          icon: const Icon(Icons.arrow_forward),
-                        ),
-                        border: const OutlineInputBorder(),
-                      ),
-                      onSubmitted: (_) => _reloadDashboard(),
-                    ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+              controller: _tab == 1 ? _accountScroll : null,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  sliver: SliverList.list(
                     children: [
-                      if (_fullLists)
-                        _categoryChip(
-                          null,
-                          l.filterAll,
-                          _counts.isEmpty
-                              ? null
-                              : _counts.values.whereType<int>().fold<int>(
-                                  0,
-                                  (a, b) => a + b,
+                      if (_tab == 0) ...[
+                        Text(
+                          l.homeHeadline,
+                          style: hasSavedAccounts
+                              ? Theme.of(context).textTheme.headlineSmall
+                              : Theme.of(context).textTheme.headlineLarge,
+                        ),
+                        if (!hasSavedAccounts) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            l.homeIntro,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ],
+                        SizedBox(height: hasSavedAccounts ? 14 : 24),
+                        _heroCard(preview, compact: hasSavedAccounts),
+                      ] else ...[
+                        Text(
+                          l.savedAccounts,
+                          style: Theme.of(context).textTheme.headlineLarge,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l.savedAccountsIntro,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        if (!_entitlement.isPro) ...[
+                          const SizedBox(height: 18),
+                          Container(
+                            key: const Key('sample-upgrade'),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: KinshipColors.mint,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l.sampleHeading,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
                                 ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _entitlement.state == EntitlementState.unknown
+                                      ? l.sampleUnknown
+                                      : l.sampleDescription,
+                                ),
+                                if (widget.purchaseGateway != null) ...[
+                                  const SizedBox(height: 10),
+                                  TextButton.icon(
+                                    key: const Key('sample-open-pro'),
+                                    onPressed: _openPro,
+                                    icon: const Icon(
+                                      Icons.auto_awesome_outlined,
+                                    ),
+                                    label: Text(l.sampleUnlock),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                      if (_busy || (_loadingRows && _rows.isEmpty)) ...[
+                        const SizedBox(height: 12),
+                        LinearProgressIndicator(semanticsLabel: l.working),
+                      ],
+                      if (_notice != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _notice!,
+                              key: const Key('import-notice'),
+                              style: TextStyle(color: colors.onSurface),
+                            ),
+                          ),
                         ),
-                      for (final category in RelationshipCategory.values)
-                        _categoryChip(
-                          category,
-                          _categoryLabel(category),
-                          _counts[category],
+                      if (_tab == 0) ...[
+                        if (preview != null) ...[
+                          const SizedBox(height: 26),
+                          _previewPanel(preview),
+                        ],
+                        SizedBox(height: hasSavedAccounts ? 22 : 32),
+                        Text(
+                          l.yourConnections,
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l.savedCountsNote,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        _statTiles(),
+                        const SizedBox(height: 14),
+                        OutlinedButton.icon(
+                          key: const Key('explore-accounts'),
+                          onPressed: () => _selectTab(1),
+                          icon: const Icon(Icons.arrow_forward),
+                          label: Text(l.exploreAccounts),
+                        ),
+                      ],
+                      if (_tab == 1) ...[
+                        const SizedBox(height: 24),
+                        if (_fullLists)
+                          TextField(
+                            key: const Key('search-field'),
+                            controller: _search,
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              labelText: l.searchSavedUsernames,
+                              hintText: l.usernameHint,
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: IconButton(
+                                tooltip: l.searchAction,
+                                onPressed: _submitSearch,
+                                icon: const Icon(Icons.arrow_forward),
+                              ),
+                              border: const OutlineInputBorder(),
+                            ),
+                            onSubmitted: (_) => _submitSearch(),
+                          ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            if (_fullLists)
+                              _categoryChip(
+                                null,
+                                l.filterAll,
+                                _counts.isEmpty
+                                    ? null
+                                    : _counts.values.whereType<int>().fold<int>(
+                                        0,
+                                        (a, b) => a + b,
+                                      ),
+                              ),
+                            for (final category in RelationshipCategory.values)
+                              _categoryChip(
+                                category,
+                                _categoryLabel(category),
+                                _counts[category],
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            key: const Key('account-filters'),
+                            onPressed: _showAccountFilters,
+                            icon: Icon(
+                              _filters == _defaultAccountFilters
+                                  ? Icons.tune
+                                  : Icons.filter_alt,
+                            ),
+                            label: Text(l.accountFiltersAndSort),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (!_rowLoadFailed || _rows.isNotEmpty)
+                          Text(
+                            _resultsCount(),
+                            key: const Key('results-count'),
+                          ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _loadingRows && _rows.isEmpty
-                        ? l.loadingSavedResults
-                        : _total == 0
-                        ? l.noSavedResults
-                        : !_fullLists
-                        ? l.sampleShowing(_rows.length, _total)
-                        : l.showingResults(
-                            _offset + 1,
-                            _offset + _rows.length,
-                            _total,
-                          ),
-                    key: const Key('results-count'),
-                  ),
-                  for (final row in _rows) _resultRow(row),
-                  if (_fullLists && _total > _pageSize)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          OutlinedButton(
-                            key: const Key('previous-page'),
-                            onPressed: _loadingRows || _offset == 0
-                                ? null
-                                : () => _changePage(_offset - _pageSize),
-                            child: Text(l.previousPage),
-                          ),
-                          OutlinedButton(
-                            key: const Key('next-page'),
-                            onPressed:
-                                _loadingRows || _offset + _pageSize >= _total
-                                ? null
-                                : () => _changePage(_offset + _pageSize),
-                            child: Text(l.nextPage),
-                          ),
-                        ],
-                      ),
+                ),
+                if (_tab == 1 && _rows.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverList.builder(
+                      itemCount: _rows.length,
+                      itemBuilder: (_, index) => _resultRow(_rows[index]),
                     ),
-                ],
-                const SizedBox(height: 28),
-                _aboutResults(),
-                const SizedBox(height: 20),
-                _infoLinks(),
+                  ),
+                if (_tab == 1 &&
+                    (_rowLoadFailed || (_loadingRows && _rows.isNotEmpty)))
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                    sliver: SliverToBoxAdapter(
+                      child: _rowLoadFailed
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(l.savedResultsUnavailable),
+                                ),
+                                OutlinedButton(
+                                  key: const Key('retry-results'),
+                                  onPressed: _rows.isEmpty
+                                      ? _reloadDashboard
+                                      : _loadMore,
+                                  child: Text(l.retrySavedResults),
+                                ),
+                              ],
+                            )
+                          : LinearProgressIndicator(
+                              semanticsLabel: l.loadingSavedResults,
+                            ),
+                    ),
+                  ),
+                if (_tab == 0 || (!_hasMoreRows && !_loadingRows))
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 40),
+                    sliver: SliverList.list(
+                      children: [
+                        _aboutResults(),
+                        const SizedBox(height: 20),
+                        _infoLinks(),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  String _resultsCount() {
+    if (_loadingRows && _rows.isEmpty) return l.loadingSavedResults;
+    if (_rows.isEmpty) return l.noSavedResults;
+    if (_fullLists) return l.showingResults(1, _rows.length, _total);
+    if (_trimmedFreeSample || _filters.sort != AccountSort.usernameAscending) {
+      return l.accountSampleShowing(_rows.length);
+    }
+    return l.sampleShowing(_rows.length, _total);
   }
 
   Widget _aboutResults() => Card(
@@ -656,6 +864,8 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(l.accountRelationshipDirectionExplanation),
+        const SizedBox(height: 10),
         Text(l.snapshotCaveat),
         const SizedBox(height: 10),
         Text(l.privacyDisclosure, key: const Key('privacy-copy')),
@@ -735,25 +945,29 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
   Widget _statTiles() => LayoutBuilder(
     builder: (context, constraints) {
       final width = (constraints.maxWidth - 12) / 2;
-      final total = _counts.isEmpty
+      final total = _homeCounts.isEmpty
           ? null
-          : _counts.values.whereType<int>().fold<int>(0, (a, b) => a + b);
+          : _homeCounts.values.whereType<int>().fold<int>(0, (a, b) => a + b);
       final stats = [
         (l.accountsStat, total, KinshipColors.sage),
-        (l.mutual, _counts[RelationshipCategory.mutual], KinshipColors.mint),
+        (
+          l.mutual,
+          _homeCounts[RelationshipCategory.mutual],
+          KinshipColors.mint,
+        ),
         (
           l.followingOnly,
-          _counts[RelationshipCategory.followingOnly],
+          _homeCounts[RelationshipCategory.followingOnly],
           KinshipColors.peach,
         ),
         (
           l.followerOnly,
-          _counts[RelationshipCategory.followerOnly],
+          _homeCounts[RelationshipCategory.followerOnly],
           KinshipColors.softMint,
         ),
         (
           l.unknown,
-          _counts[RelationshipCategory.unknown],
+          _homeCounts[RelationshipCategory.unknown],
           KinshipColors.warningBg,
         ),
       ];
@@ -978,24 +1192,38 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
   );
 
   Widget _resultRow(RelationshipRow row) => Card(
+    key: ValueKey(row.username),
     margin: const EdgeInsets.only(top: 8),
     child: ListTile(
       title: Text(l.usernameDisplay(row.username)),
-      subtitle: Text(
-        _fullLists ? _rowDescription(row) : _categoryLabel(row.category),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _fullLists ? _rowDescription(row) : _categoryLabel(row.category),
+          ),
+          if (row.manualStatus != AccountManualStatus.none)
+            Text(
+              _statusLabel(l, row.manualStatus),
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+        ],
       ),
       onTap: () => _copy(row.username),
       onLongPress: () => _copy(row.username),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_fullLists)
-            IconButton(
-              key: Key('details-${row.username}'),
-              tooltip: l.detailsFor(row.username),
-              icon: const Icon(Icons.info_outline),
-              onPressed: () => _details(row),
+          IconButton(
+            key: Key(
+              '${_fullLists ? 'details' : 'preferences'}-${row.username}',
             ),
+            tooltip: _fullLists
+                ? l.detailsFor(row.username)
+                : l.accountPreferences,
+            icon: Icon(_fullLists ? Icons.info_outline : Icons.tune),
+            onPressed: () => _details(row),
+          ),
           IconButton(
             key: Key('profile-${row.username}'),
             tooltip: l.openProfileFor(row.username),
@@ -1008,50 +1236,43 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
   );
 
   Future<void> _details(RelationshipRow row) async {
-    if (!_fullLists) return;
-    _detailsVisible = true;
+    final showEvidence = _fullLists;
+    ModalRoute<dynamic>? evidenceRoute;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      useSafeArea: true,
       backgroundColor: KinshipColors.white,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l.usernameDisplay(row.username),
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(_rowDescription(row)),
-              const SizedBox(height: 16),
-              Text(l.snapshotEvidenceNote),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _copy(row.username),
-                    icon: const Icon(Icons.copy_outlined),
-                    label: Text(l.copyUsername),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => _open(row.username),
-                    icon: const Icon(Icons.open_in_new),
-                    label: Text(l.openProfile),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (sheetContext) {
+        final evidenceAvailable = showEvidence && _fullLists;
+        if (evidenceAvailable) {
+          evidenceRoute = ModalRoute.of(sheetContext);
+          _evidenceRoute = evidenceRoute;
+        }
+        return _AccountPreferencesSheet(
+          row: row,
+          evidence: evidenceAvailable ? _rowDescription(row) : null,
+          onCopy: () => _copy(row.username),
+          onOpen: () => _open(row.username),
+          onSave: (ignored, keepFollowing, manualStatus, note) async {
+            await widget.read.setAccountPreferences(
+              row.username,
+              ignored: ignored == row.ignored ? null : ignored,
+              keepFollowing: keepFollowing == row.keepFollowing
+                  ? null
+                  : keepFollowing,
+              manualStatus: manualStatus == row.manualStatus
+                  ? null
+                  : manualStatus,
+              note: note == row.note ? null : note,
+            );
+            if (mounted) unawaited(_reloadDashboard());
+          },
+        );
+      },
     );
-    _detailsVisible = false;
+    if (identical(_evidenceRoute, evidenceRoute)) _evidenceRoute = null;
   }
 
   String _rowDescription(RelationshipRow row) {
@@ -1101,4 +1322,305 @@ class _ImportHomeScreenState extends State<ImportHomeScreen> {
     ImportWarningCode.duplicateRows => l.warningDuplicateRows,
     ImportWarningCode.conflictingDuplicate => l.warningConflictingDuplicate,
   };
+}
+
+class _AccountFilterSheet extends StatefulWidget {
+  const _AccountFilterSheet({required this.initial, required this.isSample});
+
+  final _AccountFilters initial;
+  final bool isSample;
+
+  @override
+  State<_AccountFilterSheet> createState() => _AccountFilterSheetState();
+}
+
+class _AccountFilterSheetState extends State<_AccountFilterSheet> {
+  late bool _includeIgnored = widget.initial.includeIgnored;
+  late bool _includeKeepFollowing = widget.initial.includeKeepFollowing;
+  late bool _includeDeleted = widget.initial.includeDeleted;
+  late AccountManualStatus? _status = widget.initial.manualStatus;
+  late AccountSort _sort = widget.initial.sort;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final selectingDeleted = _status == AccountManualStatus.deleted;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l.accountFiltersAndSort,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (widget.isSample) ...[
+              const SizedBox(height: 8),
+              Text(l.sampleDescription),
+            ],
+            const SizedBox(height: 16),
+            DropdownButtonFormField<AccountSort>(
+              key: const Key('account-filter-sort'),
+              initialValue: _sort,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l.accountSort),
+              items: [
+                DropdownMenuItem(
+                  value: AccountSort.usernameAscending,
+                  child: Text(l.accountSortUsernameAscending),
+                ),
+                DropdownMenuItem(
+                  value: AccountSort.usernameDescending,
+                  child: Text(l.accountSortUsernameDescending),
+                ),
+                DropdownMenuItem(
+                  value: AccountSort.recentlyObserved,
+                  child: Text(l.accountSortRecentlyObserved),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _sort = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<AccountManualStatus>(
+              key: const Key('account-filter-status'),
+              // `none` is the menu's "all" option, not a row-level filter.
+              initialValue: _status ?? AccountManualStatus.none,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l.accountManualStatus),
+              items: [
+                for (final value in AccountManualStatus.values)
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text(
+                      _statusLabel(
+                        l,
+                        value == AccountManualStatus.none ? null : value,
+                      ),
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                _status = value == AccountManualStatus.none ? null : value;
+              }),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              key: const Key('account-filter-ignored'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.accountIncludeIgnored),
+              value: _includeIgnored,
+              onChanged: (value) => setState(() => _includeIgnored = value),
+            ),
+            SwitchListTile(
+              key: const Key('account-filter-keep-following'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.accountIncludeKeepFollowing),
+              value: _includeKeepFollowing,
+              onChanged: (value) =>
+                  setState(() => _includeKeepFollowing = value),
+            ),
+            SwitchListTile(
+              key: const Key('account-filter-deleted'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.accountIncludeDeleted),
+              value: _includeDeleted || selectingDeleted,
+              onChanged: selectingDeleted
+                  ? null
+                  : (value) => setState(() => _includeDeleted = value),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('apply-account-filters'),
+              onPressed: () => Navigator.of(context).pop<_AccountFilters>((
+                includeIgnored: _includeIgnored,
+                includeKeepFollowing: _includeKeepFollowing,
+                includeDeleted: _includeDeleted,
+                manualStatus: _status,
+                sort: _sort,
+              )),
+              child: Text(l.accountApplyFilters),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountPreferencesSheet extends StatefulWidget {
+  const _AccountPreferencesSheet({
+    required this.row,
+    required this.evidence,
+    required this.onCopy,
+    required this.onOpen,
+    required this.onSave,
+  });
+
+  final RelationshipRow row;
+  final String? evidence;
+  final VoidCallback onCopy;
+  final VoidCallback onOpen;
+  final Future<void> Function(bool, bool, AccountManualStatus, String) onSave;
+
+  @override
+  State<_AccountPreferencesSheet> createState() =>
+      _AccountPreferencesSheetState();
+}
+
+class _AccountPreferencesSheetState extends State<_AccountPreferencesSheet> {
+  late final _note = TextEditingController(text: widget.row.note);
+  late bool _ignored = widget.row.ignored;
+  late bool _keepFollowing = widget.row.keepFollowing;
+  late AccountManualStatus _status = widget.row.manualStatus;
+  bool _saving = false;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await widget.onSave(_ignored, _keepFollowing, _status, _note.text);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final row = widget.row;
+    final evidence = widget.evidence;
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          0,
+          24,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.usernameDisplay(row.username), style: text.titleLarge),
+            if (evidence != null) ...[
+              const SizedBox(height: 8),
+              Text(evidence),
+              const SizedBox(height: 12),
+              if (row.firstObservedImportId case final id?)
+                Text(l.accountFirstObserved(id)),
+              if (row.lastObservedImportId case final id?)
+                Text(l.accountLastObserved(id)),
+              Text(l.snapshotEvidenceNote, style: text.bodySmall),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: widget.onCopy,
+                    icon: const Icon(Icons.copy_outlined),
+                    label: Text(l.copyUsername),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: widget.onOpen,
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(l.openProfile),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Divider(),
+            ],
+            const SizedBox(height: 8),
+            Text(l.accountPreferences, style: text.titleMedium),
+            const SizedBox(height: 4),
+            Text(l.accountPreferenceExplanation, style: text.bodySmall),
+            SwitchListTile(
+              key: const Key('preference-ignored'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.accountIgnore),
+              value: _ignored,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _ignored = value),
+            ),
+            SwitchListTile(
+              key: const Key('preference-keep-following'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.accountKeepFollowing),
+              value: _keepFollowing,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _keepFollowing = value),
+            ),
+            DropdownButtonFormField<AccountManualStatus>(
+              key: const Key('preference-status'),
+              initialValue: _status,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l.accountManualStatus),
+              items: [
+                for (final value in AccountManualStatus.values)
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text(_statusLabel(l, value)),
+                  ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) {
+                      if (value != null) setState(() => _status = value);
+                    },
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('preference-note'),
+              controller: _note,
+              enabled: !_saving,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: l.accountPrivateNote,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_failed) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(l.accountPreferenceSaveFailed),
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (_saving) LinearProgressIndicator(semanticsLabel: l.working),
+            FilledButton(
+              key: const Key('save-account-preferences'),
+              onPressed: _saving ? null : _save,
+              child: Text(l.accountSavePreferences),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

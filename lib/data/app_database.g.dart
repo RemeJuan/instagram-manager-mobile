@@ -2892,6 +2892,371 @@ class ImportWarningsCompanion extends UpdateCompanion<ImportWarning> {
   }
 }
 
+class $AccountPreferencesTable extends AccountPreferences
+    with TableInfo<$AccountPreferencesTable, AccountPreference> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountPreferencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES observed_accounts (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _ignoredMeta = const VerificationMeta(
+    'ignored',
+  );
+  @override
+  late final GeneratedColumn<bool> ignored = GeneratedColumn<bool>(
+    'ignored',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("ignored" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _keepFollowingMeta = const VerificationMeta(
+    'keepFollowing',
+  );
+  @override
+  late final GeneratedColumn<bool> keepFollowing = GeneratedColumn<bool>(
+    'keep_following',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("keep_following" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _manualStatusMeta = const VerificationMeta(
+    'manualStatus',
+  );
+  @override
+  late final GeneratedColumn<String> manualStatus = GeneratedColumn<String>(
+    'manual_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('none'),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    accountId,
+    ignored,
+    keepFollowing,
+    manualStatus,
+    note,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'account_preferences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AccountPreference> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
+    if (data.containsKey('ignored')) {
+      context.handle(
+        _ignoredMeta,
+        ignored.isAcceptableOrUnknown(data['ignored']!, _ignoredMeta),
+      );
+    }
+    if (data.containsKey('keep_following')) {
+      context.handle(
+        _keepFollowingMeta,
+        keepFollowing.isAcceptableOrUnknown(
+          data['keep_following']!,
+          _keepFollowingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('manual_status')) {
+      context.handle(
+        _manualStatusMeta,
+        manualStatus.isAcceptableOrUnknown(
+          data['manual_status']!,
+          _manualStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {accountId};
+  @override
+  AccountPreference map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountPreference(
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}account_id'],
+      )!,
+      ignored: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}ignored'],
+      )!,
+      keepFollowing: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}keep_following'],
+      )!,
+      manualStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}manual_status'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountPreferencesTable createAlias(String alias) {
+    return $AccountPreferencesTable(attachedDatabase, alias);
+  }
+}
+
+class AccountPreference extends DataClass
+    implements Insertable<AccountPreference> {
+  final int accountId;
+  final bool ignored;
+  final bool keepFollowing;
+  final String manualStatus;
+  final String note;
+  const AccountPreference({
+    required this.accountId,
+    required this.ignored,
+    required this.keepFollowing,
+    required this.manualStatus,
+    required this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['account_id'] = Variable<int>(accountId);
+    map['ignored'] = Variable<bool>(ignored);
+    map['keep_following'] = Variable<bool>(keepFollowing);
+    map['manual_status'] = Variable<String>(manualStatus);
+    map['note'] = Variable<String>(note);
+    return map;
+  }
+
+  AccountPreferencesCompanion toCompanion(bool nullToAbsent) {
+    return AccountPreferencesCompanion(
+      accountId: Value(accountId),
+      ignored: Value(ignored),
+      keepFollowing: Value(keepFollowing),
+      manualStatus: Value(manualStatus),
+      note: Value(note),
+    );
+  }
+
+  factory AccountPreference.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountPreference(
+      accountId: serializer.fromJson<int>(json['accountId']),
+      ignored: serializer.fromJson<bool>(json['ignored']),
+      keepFollowing: serializer.fromJson<bool>(json['keepFollowing']),
+      manualStatus: serializer.fromJson<String>(json['manualStatus']),
+      note: serializer.fromJson<String>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'accountId': serializer.toJson<int>(accountId),
+      'ignored': serializer.toJson<bool>(ignored),
+      'keepFollowing': serializer.toJson<bool>(keepFollowing),
+      'manualStatus': serializer.toJson<String>(manualStatus),
+      'note': serializer.toJson<String>(note),
+    };
+  }
+
+  AccountPreference copyWith({
+    int? accountId,
+    bool? ignored,
+    bool? keepFollowing,
+    String? manualStatus,
+    String? note,
+  }) => AccountPreference(
+    accountId: accountId ?? this.accountId,
+    ignored: ignored ?? this.ignored,
+    keepFollowing: keepFollowing ?? this.keepFollowing,
+    manualStatus: manualStatus ?? this.manualStatus,
+    note: note ?? this.note,
+  );
+  AccountPreference copyWithCompanion(AccountPreferencesCompanion data) {
+    return AccountPreference(
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      ignored: data.ignored.present ? data.ignored.value : this.ignored,
+      keepFollowing: data.keepFollowing.present
+          ? data.keepFollowing.value
+          : this.keepFollowing,
+      manualStatus: data.manualStatus.present
+          ? data.manualStatus.value
+          : this.manualStatus,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountPreference(')
+          ..write('accountId: $accountId, ')
+          ..write('ignored: $ignored, ')
+          ..write('keepFollowing: $keepFollowing, ')
+          ..write('manualStatus: $manualStatus, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(accountId, ignored, keepFollowing, manualStatus, note);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountPreference &&
+          other.accountId == this.accountId &&
+          other.ignored == this.ignored &&
+          other.keepFollowing == this.keepFollowing &&
+          other.manualStatus == this.manualStatus &&
+          other.note == this.note);
+}
+
+class AccountPreferencesCompanion extends UpdateCompanion<AccountPreference> {
+  final Value<int> accountId;
+  final Value<bool> ignored;
+  final Value<bool> keepFollowing;
+  final Value<String> manualStatus;
+  final Value<String> note;
+  const AccountPreferencesCompanion({
+    this.accountId = const Value.absent(),
+    this.ignored = const Value.absent(),
+    this.keepFollowing = const Value.absent(),
+    this.manualStatus = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  AccountPreferencesCompanion.insert({
+    this.accountId = const Value.absent(),
+    this.ignored = const Value.absent(),
+    this.keepFollowing = const Value.absent(),
+    this.manualStatus = const Value.absent(),
+    this.note = const Value.absent(),
+  });
+  static Insertable<AccountPreference> custom({
+    Expression<int>? accountId,
+    Expression<bool>? ignored,
+    Expression<bool>? keepFollowing,
+    Expression<String>? manualStatus,
+    Expression<String>? note,
+  }) {
+    return RawValuesInsertable({
+      if (accountId != null) 'account_id': accountId,
+      if (ignored != null) 'ignored': ignored,
+      if (keepFollowing != null) 'keep_following': keepFollowing,
+      if (manualStatus != null) 'manual_status': manualStatus,
+      if (note != null) 'note': note,
+    });
+  }
+
+  AccountPreferencesCompanion copyWith({
+    Value<int>? accountId,
+    Value<bool>? ignored,
+    Value<bool>? keepFollowing,
+    Value<String>? manualStatus,
+    Value<String>? note,
+  }) {
+    return AccountPreferencesCompanion(
+      accountId: accountId ?? this.accountId,
+      ignored: ignored ?? this.ignored,
+      keepFollowing: keepFollowing ?? this.keepFollowing,
+      manualStatus: manualStatus ?? this.manualStatus,
+      note: note ?? this.note,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (accountId.present) {
+      map['account_id'] = Variable<int>(accountId.value);
+    }
+    if (ignored.present) {
+      map['ignored'] = Variable<bool>(ignored.value);
+    }
+    if (keepFollowing.present) {
+      map['keep_following'] = Variable<bool>(keepFollowing.value);
+    }
+    if (manualStatus.present) {
+      map['manual_status'] = Variable<String>(manualStatus.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountPreferencesCompanion(')
+          ..write('accountId: $accountId, ')
+          ..write('ignored: $ignored, ')
+          ..write('keepFollowing: $keepFollowing, ')
+          ..write('manualStatus: $manualStatus, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2906,6 +3271,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RelationshipChangesTable relationshipChanges =
       $RelationshipChangesTable(this);
   late final $ImportWarningsTable importWarnings = $ImportWarningsTable(this);
+  late final $AccountPreferencesTable accountPreferences =
+      $AccountPreferencesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2918,7 +3285,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     relationshipStates,
     relationshipChanges,
     importWarnings,
+    accountPreferences,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'observed_accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('account_preferences', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$ImportsTableCreateCompanionBuilder = ImportsCompanion Function({
@@ -3860,6 +4238,27 @@ final class $$ObservedAccountsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$AccountPreferencesTable, List<AccountPreference>>
+  _accountPreferencesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.accountPreferences,
+        aliasName: 'observed_accounts__id__account_preferences__account_id',
+      );
+
+  $$AccountPreferencesTableProcessedTableManager get accountPreferencesRefs {
+    final manager = $$AccountPreferencesTableTableManager(
+      $_db,
+      $_db.accountPreferences,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _accountPreferencesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ObservedAccountsTableFilterComposer
@@ -3975,6 +4374,31 @@ class $$ObservedAccountsTableFilterComposer
           }) => $$RelationshipChangesTableFilterComposer(
             $db: $db,
             $table: $db.relationshipChanges,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> accountPreferencesRefs(
+    Expression<bool> Function($$AccountPreferencesTableFilterComposer f) f,
+  ) {
+    final $$AccountPreferencesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.accountPreferences,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountPreferencesTableFilterComposer(
+            $db: $db,
+            $table: $db.accountPreferences,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4154,6 +4578,32 @@ class $$ObservedAccountsTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> accountPreferencesRefs<T extends Object>(
+    Expression<T> Function($$AccountPreferencesTableAnnotationComposer a) f,
+  ) {
+    final $$AccountPreferencesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.accountPreferences,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AccountPreferencesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.accountPreferences,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ObservedAccountsTableTableManager
@@ -4174,6 +4624,7 @@ class $$ObservedAccountsTableTableManager
             bool importEntriesRefs,
             bool relationshipStatesRefs,
             bool relationshipChangesRefs,
+            bool accountPreferencesRefs,
           })
         > {
   $$ObservedAccountsTableTableManager(
@@ -4227,6 +4678,7 @@ class $$ObservedAccountsTableTableManager
                 importEntriesRefs = false,
                 relationshipStatesRefs = false,
                 relationshipChangesRefs = false,
+                accountPreferencesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -4234,6 +4686,7 @@ class $$ObservedAccountsTableTableManager
                     if (importEntriesRefs) db.importEntries,
                     if (relationshipStatesRefs) db.relationshipStates,
                     if (relationshipChangesRefs) db.relationshipChanges,
+                    if (accountPreferencesRefs) db.accountPreferences,
                   ],
                   addJoins:
                       <
@@ -4330,6 +4783,27 @@ class $$ObservedAccountsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (accountPreferencesRefs)
+                        await $_getPrefetchedData<
+                          ObservedAccount,
+                          $ObservedAccountsTable,
+                          AccountPreference
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ObservedAccountsTableReferences
+                              ._accountPreferencesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ObservedAccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).accountPreferencesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.accountId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -4355,6 +4829,7 @@ typedef $$ObservedAccountsTableProcessedTableManager =
         bool importEntriesRefs,
         bool relationshipStatesRefs,
         bool relationshipChangesRefs,
+        bool accountPreferencesRefs,
       })
     >;
 typedef $$ImportEntriesTableCreateCompanionBuilder =
@@ -6303,6 +6778,336 @@ typedef $$ImportWarningsTableProcessedTableManager =
       ImportWarning,
       PrefetchHooks Function({bool importId})
     >;
+typedef $$AccountPreferencesTableCreateCompanionBuilder =
+    AccountPreferencesCompanion Function({
+      Value<int> accountId,
+      Value<bool> ignored,
+      Value<bool> keepFollowing,
+      Value<String> manualStatus,
+      Value<String> note,
+    });
+typedef $$AccountPreferencesTableUpdateCompanionBuilder =
+    AccountPreferencesCompanion Function({
+      Value<int> accountId,
+      Value<bool> ignored,
+      Value<bool> keepFollowing,
+      Value<String> manualStatus,
+      Value<String> note,
+    });
+
+final class $$AccountPreferencesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $AccountPreferencesTable,
+          AccountPreference
+        > {
+  $$AccountPreferencesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ObservedAccountsTable _accountIdTable(_$AppDatabase db) => db
+      .observedAccounts
+      .createAlias('account_preferences__account_id__observed_accounts__id');
+
+  $$ObservedAccountsTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<int>('account_id')!;
+
+    final manager = $$ObservedAccountsTableTableManager(
+      $_db,
+      $_db.observedAccounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AccountPreferencesTableFilterComposer
+    extends Composer<_$AppDatabase, $AccountPreferencesTable> {
+  $$AccountPreferencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<bool> get ignored => $composableBuilder(
+    column: $table.ignored,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get keepFollowing => $composableBuilder(
+    column: $table.keepFollowing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get manualStatus => $composableBuilder(
+    column: $table.manualStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ObservedAccountsTableFilterComposer get accountId {
+    final $$ObservedAccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.observedAccounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ObservedAccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.observedAccounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountPreferencesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AccountPreferencesTable> {
+  $$AccountPreferencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<bool> get ignored => $composableBuilder(
+    column: $table.ignored,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get keepFollowing => $composableBuilder(
+    column: $table.keepFollowing,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get manualStatus => $composableBuilder(
+    column: $table.manualStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ObservedAccountsTableOrderingComposer get accountId {
+    final $$ObservedAccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.observedAccounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ObservedAccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.observedAccounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountPreferencesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AccountPreferencesTable> {
+  $$AccountPreferencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<bool> get ignored =>
+      $composableBuilder(column: $table.ignored, builder: (column) => column);
+
+  GeneratedColumn<bool> get keepFollowing => $composableBuilder(
+    column: $table.keepFollowing,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get manualStatus => $composableBuilder(
+    column: $table.manualStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  $$ObservedAccountsTableAnnotationComposer get accountId {
+    final $$ObservedAccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.observedAccounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ObservedAccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.observedAccounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountPreferencesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AccountPreferencesTable,
+          AccountPreference,
+          $$AccountPreferencesTableFilterComposer,
+          $$AccountPreferencesTableOrderingComposer,
+          $$AccountPreferencesTableAnnotationComposer,
+          $$AccountPreferencesTableCreateCompanionBuilder,
+          $$AccountPreferencesTableUpdateCompanionBuilder,
+          (AccountPreference, $$AccountPreferencesTableReferences),
+          AccountPreference,
+          PrefetchHooks Function({bool accountId})
+        > {
+  $$AccountPreferencesTableTableManager(
+    _$AppDatabase db,
+    $AccountPreferencesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountPreferencesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AccountPreferencesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AccountPreferencesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> accountId = const Value.absent(),
+                Value<bool> ignored = const Value.absent(),
+                Value<bool> keepFollowing = const Value.absent(),
+                Value<String> manualStatus = const Value.absent(),
+                Value<String> note = const Value.absent(),
+              }) => AccountPreferencesCompanion(
+                accountId: accountId,
+                ignored: ignored,
+                keepFollowing: keepFollowing,
+                manualStatus: manualStatus,
+                note: note,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> accountId = const Value.absent(),
+                Value<bool> ignored = const Value.absent(),
+                Value<bool> keepFollowing = const Value.absent(),
+                Value<String> manualStatus = const Value.absent(),
+                Value<String> note = const Value.absent(),
+              }) => AccountPreferencesCompanion.insert(
+                accountId: accountId,
+                ignored: ignored,
+                keepFollowing: keepFollowing,
+                manualStatus: manualStatus,
+                note: note,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AccountPreferencesTable, AccountPreference>(
+                    table,
+                  ),
+                  $$AccountPreferencesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({accountId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (accountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.accountId,
+                        referencedTable: $$AccountPreferencesTableReferences
+                            ._accountIdTable(db),
+                        referencedColumn: $$AccountPreferencesTableReferences
+                            ._accountIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AccountPreferencesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AccountPreferencesTable,
+      AccountPreference,
+      $$AccountPreferencesTableFilterComposer,
+      $$AccountPreferencesTableOrderingComposer,
+      $$AccountPreferencesTableAnnotationComposer,
+      $$AccountPreferencesTableCreateCompanionBuilder,
+      $$AccountPreferencesTableUpdateCompanionBuilder,
+      (AccountPreference, $$AccountPreferencesTableReferences),
+      AccountPreference,
+      PrefetchHooks Function({bool accountId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6321,4 +7126,6 @@ class $AppDatabaseManager {
       $$RelationshipChangesTableTableManager(_db, _db.relationshipChanges);
   $$ImportWarningsTableTableManager get importWarnings =>
       $$ImportWarningsTableTableManager(_db, _db.importWarnings);
+  $$AccountPreferencesTableTableManager get accountPreferences =>
+      $$AccountPreferencesTableTableManager(_db, _db.accountPreferences);
 }

@@ -133,10 +133,99 @@ class AppLocalizationsPt extends AppLocalizations {
   String get mutual => 'Mútuos';
 
   @override
-  String get followingOnly => 'Seguindo apenas';
+  String get followingOnly => 'Só você segue';
 
   @override
-  String get followerOnly => 'Seguidores apenas';
+  String get followerOnly => 'Só a outra conta segue';
+
+  @override
+  String get accountRelationshipDirectionExplanation =>
+      'As conexões sem reciprocidade se baseiam nas exportações salvas, não no estado atual do Instagram.';
+
+  @override
+  String get retrySavedResults => 'Tentar novamente';
+
+  @override
+  String get accountFiltersAndSort => 'Filtros e ordem';
+
+  @override
+  String get accountApplyFilters => 'Aplicar filtros';
+
+  @override
+  String get accountSavePreferences => 'Salvar preferências';
+
+  @override
+  String get accountPreferences => 'Preferências da conta';
+
+  @override
+  String get accountSort => 'Ordenar por';
+
+  @override
+  String accountSampleShowing(int shown) {
+    return 'Exibindo $shown da amostra';
+  }
+
+  @override
+  String get accountSortUsernameAscending => 'Nome de usuário A–Z';
+
+  @override
+  String get accountSortUsernameDescending => 'Nome de usuário Z–A';
+
+  @override
+  String get accountSortRecentlyObserved =>
+      'Adicionadas recentemente aos resultados';
+
+  @override
+  String get accountIncludeIgnored => 'Incluir contas ignoradas';
+
+  @override
+  String get accountIncludeKeepFollowing =>
+      'Incluir contas marcadas para continuar seguindo';
+
+  @override
+  String get accountIncludeDeleted => 'Incluir contas marcadas como excluídas';
+
+  @override
+  String get accountManualStatus => 'Rótulo pessoal';
+
+  @override
+  String get accountStatusAll => 'Todos os rótulos pessoais';
+
+  @override
+  String get accountStatusNone => 'Sem rótulo';
+
+  @override
+  String get accountStatusDeactivated => 'Marcada como desativada';
+
+  @override
+  String get accountStatusDeleted => 'Marcada como excluída';
+
+  @override
+  String get accountIgnore => 'Ignorar conta';
+
+  @override
+  String get accountKeepFollowing => 'Continuar seguindo';
+
+  @override
+  String get accountPrivateNote => 'Nota privada';
+
+  @override
+  String get accountPreferenceSaveFailed =>
+      'Não foi possível salvar as preferências da conta. Tente novamente.';
+
+  @override
+  String get accountPreferenceExplanation =>
+      'Essas preferências ficam salvas neste dispositivo. O Instagram não verifica seus rótulos pessoais, que não alteram os resultados das importações.';
+
+  @override
+  String accountFirstObserved(int importId) {
+    return 'Vista pela primeira vez na importação $importId';
+  }
+
+  @override
+  String accountLastObserved(int importId) {
+    return 'Vista pela última vez na importação $importId';
+  }
 
   @override
   String get unknown => 'Desconhecido';
@@ -594,10 +683,99 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get mutual => 'Mútuos';
 
   @override
-  String get followingOnly => 'Seguindo apenas';
+  String get followingOnly => 'Só você segue';
 
   @override
-  String get followerOnly => 'Seguidores apenas';
+  String get followerOnly => 'Só a outra conta segue';
+
+  @override
+  String get accountRelationshipDirectionExplanation =>
+      'As conexões sem reciprocidade se baseiam nas exportações salvas, não no estado atual do Instagram.';
+
+  @override
+  String get retrySavedResults => 'Tentar novamente';
+
+  @override
+  String get accountFiltersAndSort => 'Filtros e ordem';
+
+  @override
+  String get accountApplyFilters => 'Aplicar filtros';
+
+  @override
+  String get accountSavePreferences => 'Salvar preferências';
+
+  @override
+  String get accountPreferences => 'Preferências da conta';
+
+  @override
+  String get accountSort => 'Ordenar por';
+
+  @override
+  String accountSampleShowing(int shown) {
+    return 'Exibindo $shown da amostra';
+  }
+
+  @override
+  String get accountSortUsernameAscending => 'Nome de usuário A–Z';
+
+  @override
+  String get accountSortUsernameDescending => 'Nome de usuário Z–A';
+
+  @override
+  String get accountSortRecentlyObserved =>
+      'Adicionadas recentemente aos resultados';
+
+  @override
+  String get accountIncludeIgnored => 'Incluir contas ignoradas';
+
+  @override
+  String get accountIncludeKeepFollowing =>
+      'Incluir contas marcadas para continuar seguindo';
+
+  @override
+  String get accountIncludeDeleted => 'Incluir contas marcadas como excluídas';
+
+  @override
+  String get accountManualStatus => 'Rótulo pessoal';
+
+  @override
+  String get accountStatusAll => 'Todos os rótulos pessoais';
+
+  @override
+  String get accountStatusNone => 'Sem rótulo';
+
+  @override
+  String get accountStatusDeactivated => 'Marcada como desativada';
+
+  @override
+  String get accountStatusDeleted => 'Marcada como excluída';
+
+  @override
+  String get accountIgnore => 'Ignorar conta';
+
+  @override
+  String get accountKeepFollowing => 'Continuar seguindo';
+
+  @override
+  String get accountPrivateNote => 'Nota privada';
+
+  @override
+  String get accountPreferenceSaveFailed =>
+      'Não foi possível salvar as preferências da conta. Tente novamente.';
+
+  @override
+  String get accountPreferenceExplanation =>
+      'Essas preferências ficam salvas neste dispositivo. O Instagram não verifica seus rótulos pessoais, que não alteram os resultados das importações.';
+
+  @override
+  String accountFirstObserved(int importId) {
+    return 'Vista pela primeira vez na importação $importId';
+  }
+
+  @override
+  String accountLastObserved(int importId) {
+    return 'Vista pela última vez na importação $importId';
+  }
 
   @override
   String get unknown => 'Desconhecido';

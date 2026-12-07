@@ -131,10 +131,99 @@ class AppLocalizationsIt extends AppLocalizations {
   String get mutual => 'Reciproci';
 
   @override
-  String get followingOnly => 'Seguiti soltanto';
+  String get followingOnly => 'Li segui solo tu';
 
   @override
-  String get followerOnly => 'Follower soltanto';
+  String get followerOnly => 'Ti seguono solo loro';
+
+  @override
+  String get accountRelationshipDirectionExplanation =>
+      'I follow non reciproci si basano sulle esportazioni salvate, non sullo stato attuale di Instagram.';
+
+  @override
+  String get retrySavedResults => 'Riprova';
+
+  @override
+  String get accountFiltersAndSort => 'Filtri e ordinamento';
+
+  @override
+  String get accountApplyFilters => 'Applica filtri';
+
+  @override
+  String get accountSavePreferences => 'Salva preferenze';
+
+  @override
+  String get accountPreferences => 'Preferenze dell’account';
+
+  @override
+  String get accountSort => 'Ordina per';
+
+  @override
+  String accountSampleShowing(int shown) {
+    return '$shown nell’anteprima';
+  }
+
+  @override
+  String get accountSortUsernameAscending => 'Nome utente A–Z';
+
+  @override
+  String get accountSortUsernameDescending => 'Nome utente Z–A';
+
+  @override
+  String get accountSortRecentlyObserved => 'Aggiunti di recente ai risultati';
+
+  @override
+  String get accountIncludeIgnored => 'Includi gli account ignorati';
+
+  @override
+  String get accountIncludeKeepFollowing =>
+      'Includi gli account contrassegnati con «Continua a seguire»';
+
+  @override
+  String get accountIncludeDeleted =>
+      'Includi gli account contrassegnati come eliminati';
+
+  @override
+  String get accountManualStatus => 'Etichetta personale';
+
+  @override
+  String get accountStatusAll => 'Tutte le etichette personali';
+
+  @override
+  String get accountStatusNone => 'Nessuna etichetta';
+
+  @override
+  String get accountStatusDeactivated => 'Contrassegnato come disattivato';
+
+  @override
+  String get accountStatusDeleted => 'Contrassegnato come eliminato';
+
+  @override
+  String get accountIgnore => 'Ignora account';
+
+  @override
+  String get accountKeepFollowing => 'Continua a seguire';
+
+  @override
+  String get accountPrivateNote => 'Nota privata';
+
+  @override
+  String get accountPreferenceSaveFailed =>
+      'Impossibile salvare le preferenze dell’account. Riprova.';
+
+  @override
+  String get accountPreferenceExplanation =>
+      'Queste preferenze sono salvate su questo dispositivo. Instagram non verifica le etichette personali, che non modificano i risultati delle importazioni.';
+
+  @override
+  String accountFirstObserved(int importId) {
+    return 'Visto per la prima volta nell’importazione $importId';
+  }
+
+  @override
+  String accountLastObserved(int importId) {
+    return 'Visto l’ultima volta nell’importazione $importId';
+  }
 
   @override
   String get unknown => 'Sconosciuto';
